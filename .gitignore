@@ -1,0 +1,15 @@
+# Dependencies and build outputs
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Tooling caches
+.vite/
+*.tsbuildinfo
+coverage/
