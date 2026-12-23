@@ -17,7 +17,6 @@ interface MobileFallbackPanelProps {
     autoAnalyzeErrors: boolean;
     onToggleAutoAnalyze: () => void;
     output: SandboxConsoleItem[];
-    srcDoc: string;
     verifiedFixed: boolean;
     isRunning: boolean;
     hasRuntimeError: boolean;

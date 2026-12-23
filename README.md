@@ -1,5 +1,7 @@
 # BugSight
 
+**Live Demo:** [https://bugsight-ai.cloud.run/](https://bugsight-ai.cloud.run/)
+
 **BugSight** is a proactive, dark-mode AI coding companion built with React, TypeScript, Tailwind CSS, Vite, and the official `@google/genai` SDK. It watches your shared IDE, terminal, or browser window at **1 FPS**, detects meaningful visual changes locally on canvas, and speaks concise, actionable bug alerts only when real errors appear.
 
 ---
@@ -34,7 +36,7 @@ flowchart LR
 2. **Gated Analysis Triggers**: Only when visual change strictly exceeds **4%** and at least **4 seconds** have elapsed since the last analysis (`shouldTriggerAnalysis`) does BugSight compress the full frame proportionally to **~720p JPEG** (`<= 1280×720`) and invoke Gemini.
 3. **Structured Output Schema**: Responses are constrained via `response_format` (`application/json`) to:
    - `has_error`, `error_id`, `error_title`, `voice_summary`, `root_cause`, `fixed_code`, `terminal_command`.
-4. **Resilient Error Handling**: Missing or invalid API keys (`401`/`403`/`API_KEY_INVALID`) and rate limits (`429`/`RESOURCE_EXHAUSTED`) display recoverable UI banners with cooldown backoff instead of crashing.
+4. **Resilient Error Handling**: Missing or invalid API keys (`401`/`403`/`API_KEY_INVALID`) and rate limits (`429`/`RESOURCE_EXHAUSTED`) display recoverable UI banners (without starting a cooldown when no API key is configured, and with a consistent 4s cooldown on API requests) instead of crashing.
 
 ---
 

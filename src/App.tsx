@@ -126,7 +126,6 @@ export function App() {
     onToggleAutoAnalyze: () =>
       sandbox.setAutoAnalyzeErrors((prev) => !prev),
     output: sandbox.output,
-    srcDoc: sandbox.srcDoc,
     verifiedFixed: sandbox.verifiedFixed,
     isRunning: sandbox.isRunning,
     hasRuntimeError: sandbox.hasRuntimeError,
@@ -279,6 +278,16 @@ export function App() {
         toasts={pipeline.toasts}
         onDismiss={pipeline.dismissToast}
       />
+
+      {/* Keep sandbox iframe mounted once at root so mode/tab switches never re-run srcDoc */}
+      {sandbox.srcDoc && (
+        <iframe
+          title="BugSight JS Sandbox"
+          sandbox="allow-scripts"
+          srcDoc={sandbox.srcDoc}
+          className="hidden"
+        />
+      )}
     </div>
   );
 }

@@ -22,7 +22,6 @@ interface LiveDemoSandboxProps {
   autoAnalyzeErrors: boolean;
   onToggleAutoAnalyze: () => void;
   output: SandboxConsoleItem[];
-  srcDoc: string;
   verifiedFixed: boolean;
   isRunning: boolean;
   hasRuntimeError: boolean;
@@ -40,7 +39,6 @@ export function LiveDemoSandbox({
   autoAnalyzeErrors,
   onToggleAutoAnalyze,
   output,
-  srcDoc,
   verifiedFixed,
   isRunning,
   hasRuntimeError,
@@ -237,16 +235,6 @@ export function LiveDemoSandbox({
             </div>
           </div>
         </div>
-      )}
-
-      {/* Isolated sandbox iframe kept mounted regardless of collapse state */}
-      {srcDoc && (
-        <iframe
-          title="BugSight JS Sandbox"
-          sandbox="allow-scripts"
-          srcDoc={srcDoc}
-          className="hidden"
-        />
       )}
     </section>
   );
