@@ -24,9 +24,6 @@ import type {
   ToastMessage,
 } from '../types/bugsight';
 
-const RATE_LIMIT_BACKOFF_MS = 15_000;
-const AUTH_ERROR_BACKOFF_MS = 10_000;
-
 function createId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
@@ -57,10 +54,14 @@ export function useAnalysisPipeline({ isMuted }: UseAnalysisPipelineOptions) {
   const isSandboxWatchingRef = useRef(false);
   const isAnalyzingRef = useRef(false);
   const lastAnalysisAtRef = useRef(0);
-  const cooldownDurationRef = useRef(COOLDOWN_MS);
   const cooldownTimerRef = useRef<number | null>(null);
   const recentErrorsRef = useRef<RecentErrorContext[]>([]);
+  const apiErrorRef = useRef<ApiBannerError | null>(null);
   const isMutedRef = useRef(isMuted);
+
+  useEffect(() => {
+    apiErrorRef.current = apiError;
+  }, [apiError]);
 
   useEffect(() => {
     isMutedRef.current = isMuted;
@@ -113,6 +114,7 @@ export function useAnalysisPipeline({ isMuted }: UseAnalysisPipelineOptions) {
   }, []);
 
   const clearApiError = useCallback(() => {
+    apiErrorRef.current = null;
     setApiError(null);
   }, []);
 
@@ -131,7 +133,7 @@ export function useAnalysisPipeline({ isMuted }: UseAnalysisPipelineOptions) {
     const remaining = getCooldownRemainingMs(
       lastAnalysisAtRef.current,
       Date.now(),
-      cooldownDurationRef.current,
+      COOLDOWN_MS,
     );
     if (remaining > 0) {
       setCooldownMs(remaining);
@@ -146,36 +148,31 @@ export function useAnalysisPipeline({ isMuted }: UseAnalysisPipelineOptions) {
     }
   }, []);
 
-  const startCooldownCountdown = useCallback(
-    (durationMs: number = COOLDOWN_MS) => {
-      clearCooldownTimer();
-      cooldownDurationRef.current = durationMs;
-      lastAnalysisAtRef.current = Date.now();
-      setCooldownMs(durationMs);
-      setStatus('cooldown');
+  const startCooldownCountdown = useCallback(() => {
+    clearCooldownTimer();
+    lastAnalysisAtRef.current = Date.now();
+    setCooldownMs(COOLDOWN_MS);
+    setStatus('cooldown');
 
-      cooldownTimerRef.current = window.setInterval(() => {
-        const remaining = getCooldownRemainingMs(
-          lastAnalysisAtRef.current,
-          Date.now(),
-          cooldownDurationRef.current,
-        );
-        setCooldownMs(remaining);
-        if (remaining <= 0) {
-          clearCooldownTimer();
-          cooldownDurationRef.current = COOLDOWN_MS;
-          if (!isAnalyzingRef.current) {
-            setStatus(
-              isScreenWatchingRef.current || isSandboxWatchingRef.current
-                ? 'watching'
-                : 'idle',
-            );
-          }
+    cooldownTimerRef.current = window.setInterval(() => {
+      const remaining = getCooldownRemainingMs(
+        lastAnalysisAtRef.current,
+        Date.now(),
+        COOLDOWN_MS,
+      );
+      setCooldownMs(remaining);
+      if (remaining <= 0) {
+        clearCooldownTimer();
+        if (!isAnalyzingRef.current) {
+          setStatus(
+            isScreenWatchingRef.current || isSandboxWatchingRef.current
+              ? 'watching'
+              : 'idle',
+          );
         }
-      }, 100);
-    },
-    [clearCooldownTimer],
-  );
+      }
+    }, 100);
+  }, [clearCooldownTimer]);
 
   useEffect(() => {
     return () => {
@@ -191,7 +188,6 @@ export function useAnalysisPipeline({ isMuted }: UseAnalysisPipelineOptions) {
         if (!isSandboxWatchingRef.current) {
           clearCooldownTimer();
           lastAnalysisAtRef.current = 0;
-          cooldownDurationRef.current = COOLDOWN_MS;
           setCooldownMs(0);
         }
       }
@@ -230,6 +226,7 @@ export function useAnalysisPipeline({ isMuted }: UseAnalysisPipelineOptions) {
       meta: BugAlert['meta'],
       previewUrl?: string,
     ) => {
+      apiErrorRef.current = null;
       setApiError(null);
 
       if (!analysis.has_error) {
@@ -282,21 +279,20 @@ export function useAnalysisPipeline({ isMuted }: UseAnalysisPipelineOptions) {
   );
 
   const handleAnalysisFailure = useCallback(
-    (error: unknown): number => {
+    (error: unknown) => {
       const banner =
         error instanceof BugSightGeminiError
           ? error.banner
           : classifyGeminiError(error);
+      const isDuplicateMissingKeyBanner =
+        banner.kind === 'missing_key' &&
+        apiErrorRef.current?.kind === 'missing_key';
+      apiErrorRef.current = banner;
       setApiError(banner);
-      appendLog('system', banner.title, banner.message);
-
-      if (banner.kind === 'rate_limit') {
-        return RATE_LIMIT_BACKOFF_MS;
+      if (!isDuplicateMissingKeyBanner) {
+        appendLog('system', banner.title, banner.message);
       }
-      if (banner.kind === 'invalid_key' || banner.kind === 'missing_key') {
-        return AUTH_ERROR_BACKOFF_MS;
-      }
-      return COOLDOWN_MS;
+      return banner;
     },
     [appendLog],
   );
@@ -311,7 +307,8 @@ export function useAnalysisPipeline({ isMuted }: UseAnalysisPipelineOptions) {
 
       const resolvedKey = resolveGeminiApiKey();
       if (!resolvedKey.key) {
-        const nextCooldown = handleAnalysisFailure(
+        // No API request was sent, so surface the missing-key banner without starting cooldown
+        handleAnalysisFailure(
           new BugSightGeminiError({
             kind: 'missing_key',
             title: 'Gemini API Key Required',
@@ -320,7 +317,7 @@ export function useAnalysisPipeline({ isMuted }: UseAnalysisPipelineOptions) {
             timestamp: Date.now(),
           }),
         );
-        startCooldownCountdown(nextCooldown);
+        syncIdleOrWatchingStatus();
         return;
       }
 
@@ -381,11 +378,11 @@ export function useAnalysisPipeline({ isMuted }: UseAnalysisPipelineOptions) {
           },
           frame.imageDataUrl,
         );
-        startCooldownCountdown(COOLDOWN_MS);
+        startCooldownCountdown();
       } catch (err) {
         isAnalyzingRef.current = false;
-        const backoffMs = handleAnalysisFailure(err);
-        startCooldownCountdown(backoffMs);
+        handleAnalysisFailure(err);
+        startCooldownCountdown();
       }
     },
     [
@@ -393,6 +390,7 @@ export function useAnalysisPipeline({ isMuted }: UseAnalysisPipelineOptions) {
       handleAnalysisFailure,
       handleAnalysisSuccess,
       startCooldownCountdown,
+      syncIdleOrWatchingStatus,
     ],
   );
 
@@ -402,7 +400,7 @@ export function useAnalysisPipeline({ isMuted }: UseAnalysisPipelineOptions) {
       const remaining = getCooldownRemainingMs(
         lastAnalysisAtRef.current,
         Date.now(),
-        cooldownDurationRef.current,
+        COOLDOWN_MS,
       );
       if (remaining > 0) {
         appendLog(
@@ -415,7 +413,8 @@ export function useAnalysisPipeline({ isMuted }: UseAnalysisPipelineOptions) {
 
       const resolvedKey = resolveGeminiApiKey();
       if (!resolvedKey.key) {
-        const nextCooldown = handleAnalysisFailure(
+        // No API request was sent, so surface the missing-key banner without starting cooldown
+        handleAnalysisFailure(
           new BugSightGeminiError({
             kind: 'missing_key',
             title: 'Gemini API Key Required',
@@ -424,7 +423,7 @@ export function useAnalysisPipeline({ isMuted }: UseAnalysisPipelineOptions) {
             timestamp: Date.now(),
           }),
         );
-        startCooldownCountdown(nextCooldown);
+        syncIdleOrWatchingStatus();
         return;
       }
 
@@ -447,11 +446,11 @@ export function useAnalysisPipeline({ isMuted }: UseAnalysisPipelineOptions) {
         handleAnalysisSuccess(analysis, 'sandbox', {
           sandboxError: errorMessage,
         });
-        startCooldownCountdown(COOLDOWN_MS);
+        startCooldownCountdown();
       } catch (err) {
         isAnalyzingRef.current = false;
-        const backoffMs = handleAnalysisFailure(err);
-        startCooldownCountdown(backoffMs);
+        handleAnalysisFailure(err);
+        startCooldownCountdown();
       }
     },
     [
@@ -459,6 +458,7 @@ export function useAnalysisPipeline({ isMuted }: UseAnalysisPipelineOptions) {
       handleAnalysisFailure,
       handleAnalysisSuccess,
       startCooldownCountdown,
+      syncIdleOrWatchingStatus,
     ],
   );
 
@@ -569,7 +569,7 @@ export function useAnalysisPipeline({ isMuted }: UseAnalysisPipelineOptions) {
   }, [appendLog]);
 
   const getLastAnalysisAt = useCallback(() => lastAnalysisAtRef.current, []);
-  const getActiveCooldownMs = useCallback(() => cooldownDurationRef.current, []);
+  const getActiveCooldownMs = useCallback(() => COOLDOWN_MS, []);
   const isAnalyzing = useCallback(() => isAnalyzingRef.current, []);
 
   return {

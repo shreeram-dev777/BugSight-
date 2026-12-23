@@ -21,6 +21,7 @@ const FILTER_OPTIONS: Array<{ value: 'all' | LogCategory; label: string }> = [
   { value: 'capture', label: 'Capture' },
   { value: 'sandbox', label: 'Sandbox' },
   { value: 'voice', label: 'Voice' },
+  { value: 'system', label: 'System' },
 ];
 
 export function ActivityLogPanel({ logs, onClearLogs }: ActivityLogPanelProps) {
@@ -67,7 +68,9 @@ export function ActivityLogPanel({ logs, onClearLogs }: ActivityLogPanelProps) {
         {FILTER_OPTIONS.map((opt) => (
           <button
             key={opt.value}
+            id={`activity-filter-${opt.value}`}
             type="button"
+            aria-pressed={filter === opt.value}
             onClick={() => setFilter(opt.value)}
             className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
               filter === opt.value
@@ -88,7 +91,9 @@ export function ActivityLogPanel({ logs, onClearLogs }: ActivityLogPanelProps) {
         {visibleLogs.length === 0 ? (
           <div className="flex h-56 flex-col items-center justify-center rounded-lg border border-dashed border-white/[0.08] bg-[#0B0F14] p-5 text-center">
             <p className="text-xs font-medium text-slate-300">
-              No activity logged yet
+              {filter === 'all'
+                ? 'No activity logged yet'
+                : `No ${filter} entries logged yet`}
             </p>
             <p className="mt-1 max-w-xs text-[11px] leading-relaxed text-slate-500">
               Click <span className="text-slate-300">Share Screen</span> and

@@ -313,7 +313,7 @@ export function classifyGeminiError(error: unknown): ApiBannerError {
       kind: 'rate_limit',
       title: 'Gemini API Rate Limit Reached',
       message:
-        'Too many requests in a short window. BugSight paused triggers for 15s to cool down.',
+        'Too many requests in a short window. Cooling down for 4s before the next check.',
       timestamp,
     };
   }
