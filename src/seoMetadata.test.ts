@@ -8,6 +8,10 @@ describe('SEO & crawler metadata', () => {
   it('configures title, ~150 char description, canonical, Open Graph, Twitter cards, and valid JSON-LD SoftwareApplication in index.html', () => {
     const html = fs.readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8');
 
+    expect(html).toContain('name="google-site-verification"');
+    expect(html).toContain(
+      'content="pNziy5xK1u2ZnWbNDbEg_G6JTzREirYfcav_7MjZSz0"',
+    );
     expect(html).toContain(
       '<title>BugSight - Proactive AI Coding Companion &amp; Real-Time Bug Debugger</title>',
     );
