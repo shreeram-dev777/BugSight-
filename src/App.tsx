@@ -3,6 +3,7 @@ import { AlertTriangle, KeyRound, X } from 'lucide-react';
 import { ActivityLogPanel } from './components/ActivityLogPanel';
 import { BugAlertsFeed } from './components/BugAlertsFeed';
 import { Header } from './components/Header';
+import { HowItWorksStrip } from './components/HowItWorksStrip';
 import { LiveDemoSandbox } from './components/LiveDemoSandbox';
 import { MobileFallbackPanel } from './components/MobileFallbackPanel';
 import { ScreenWatcherPanel } from './components/ScreenWatcherPanel';
@@ -14,9 +15,11 @@ import { useScreenWatcher } from './hooks/useScreenWatcher';
 import {
   clearGeminiApiKey,
   getStoredGeminiApiKey,
+  getStoredIntroCollapsed,
   getStoredVoiceMuted,
   resolveGeminiApiKey,
   saveGeminiApiKey,
+  setStoredIntroCollapsed,
   setStoredVoiceMuted,
 } from './services/settings';
 import type { BugAlert } from './types/bugsight';
@@ -27,6 +30,9 @@ export function App() {
     resolveGeminiApiKey(),
   );
   const [isMuted, setIsMuted] = useState<boolean>(() => getStoredVoiceMuted());
+  const [isIntroCollapsed, setIsIntroCollapsed] = useState<boolean>(() =>
+    getStoredIntroCollapsed(),
+  );
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isMobilePreview, setIsMobilePreview] = useState(false);
 
@@ -105,6 +111,12 @@ export function App() {
     setIsMobilePreview(next);
   }, [isMobilePreview, screenWatcher]);
 
+  const handleToggleIntroCollapsed = useCallback(() => {
+    const next = !isIntroCollapsed;
+    setIsIntroCollapsed(next);
+    setStoredIntroCollapsed(next);
+  }, [isIntroCollapsed]);
+
   const handleApplyFixToSandbox = useCallback(
     (alert: BugAlert) => {
       if (!alert.fixed_code) return;
@@ -150,6 +162,11 @@ export function App() {
       />
 
       <main className="mx-auto max-w-7xl px-3.5 py-4 sm:px-6 sm:py-5">
+        <HowItWorksStrip
+          isCollapsed={isIntroCollapsed}
+          onToggleCollapsed={handleToggleIntroCollapsed}
+        />
+
         {apiError && (
           <div
             id="api-error-banner"

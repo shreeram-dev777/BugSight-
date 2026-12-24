@@ -2,6 +2,7 @@ import type { ApiKeyResolution } from '../types/bugsight';
 
 export const GEMINI_API_KEY_STORAGE_KEY = 'bugsight_gemini_api_key';
 export const VOICE_MUTED_STORAGE_KEY = 'bugsight_voice_muted';
+export const INTRO_COLLAPSED_STORAGE_KEY = 'bugsight_intro_collapsed';
 
 function readEnvGeminiKey(): string | undefined {
   try {
@@ -79,6 +80,24 @@ export function setStoredVoiceMuted(muted: boolean): void {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(VOICE_MUTED_STORAGE_KEY, String(muted));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function getStoredIntroCollapsed(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(INTRO_COLLAPSED_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function setStoredIntroCollapsed(collapsed: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(INTRO_COLLAPSED_STORAGE_KEY, String(collapsed));
   } catch {
     // Ignore storage errors
   }
