@@ -3,7 +3,11 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Code2,
+  ExternalLink,
+  Laptop,
   Monitor,
+  ShieldCheck,
   Sparkles,
   Volume2,
 } from 'lucide-react';
@@ -35,6 +39,18 @@ const STEPS = [
     badgeClass: 'border-emerald-500/35 bg-emerald-500/15 text-emerald-300',
     iconClass: 'text-emerald-400',
   },
+] as const;
+
+const LANGUAGE_PILLS = [
+  'Python',
+  'JavaScript/TypeScript',
+  'C/C++',
+  'Java',
+  'Go',
+  'Rust',
+  'SQL',
+  'Bash/Shell',
+  'HTML/CSS',
 ] as const;
 
 export function HowItWorksStrip({
@@ -104,7 +120,7 @@ export function HowItWorksStrip({
           type="button"
           onClick={onToggleCollapsed}
           aria-expanded={!isCollapsed}
-          aria-controls="how-it-works-steps"
+          aria-controls="how-it-works-details"
           className="order-2 inline-flex shrink-0 items-center gap-1 rounded-lg border border-white/10 bg-[#0B0F14] px-2.5 py-1 text-[11px] font-medium text-slate-400 transition-colors hover:border-white/20 hover:text-slate-200 lg:order-3 cursor-pointer"
         >
           {isCollapsed ? (
@@ -120,6 +136,107 @@ export function HowItWorksStrip({
           )}
         </button>
       </div>
+
+      {!isCollapsed && (
+        <div
+          id="how-it-works-details"
+          className="mt-2.5 grid grid-cols-1 gap-2 border-t border-white/[0.06] pt-2.5 md:grid-cols-3"
+        >
+          {/* 1. Languages Supported */}
+          <div className="min-w-0 rounded-lg border border-white/[0.06] bg-[#0B0F14]/90 px-3 py-2.5">
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-100">
+              <Code2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+              <span>Languages Supported</span>
+            </div>
+            <p className="mt-1.5 text-[11px] leading-relaxed text-slate-400">
+              <span className="font-medium text-slate-200">
+                Screen Watch &amp; Photo Mode:
+              </span>{' '}
+              Any language visible in your IDE or terminal.
+            </p>
+            <div className="mt-1.5 flex flex-wrap gap-1">
+              {LANGUAGE_PILLS.map((lang) => (
+                <span
+                  key={lang}
+                  className="rounded border border-white/[0.08] bg-[#111720] px-1.5 py-0.5 font-mono text-[10px] text-slate-300"
+                >
+                  {lang}
+                </span>
+              ))}
+              <span className="rounded border border-white/[0.06] bg-[#111720]/60 px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
+                + more
+              </span>
+            </div>
+            <p className="mt-1.5 text-[11px] leading-relaxed text-slate-400">
+              <span className="font-medium text-slate-200">
+                Built-In Live Sandbox:
+              </span>{' '}
+              JavaScript (in-browser execution).
+            </p>
+          </div>
+
+          {/* 2. Supported Environments */}
+          <div className="min-w-0 rounded-lg border border-white/[0.06] bg-[#0B0F14]/90 px-3 py-2.5">
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-100">
+              <Laptop className="h-3.5 w-3.5 shrink-0 text-sky-400" />
+              <span>Supported Environments</span>
+            </div>
+            <div className="mt-1.5 space-y-1.5 text-[11px] leading-relaxed text-slate-400">
+              <p>
+                <span className="font-medium text-slate-200">
+                  Desktop (Live 1 FPS Screen Capture):
+                </span>{' '}
+                Chrome or Edge on Windows, macOS, Linux, or ChromeOS — works
+                with VS Code, JetBrains, Terminal/PowerShell/Bash, and web IDEs.
+              </p>
+              <p>
+                <span className="font-medium text-slate-200">
+                  Mobile (Android/iOS):
+                </span>{' '}
+                Photo/Screenshot Upload + Built-In JS Sandbox (live screen
+                sharing requires a desktop browser).
+              </p>
+            </div>
+          </div>
+
+          {/* 3. Requirements & Privacy */}
+          <div className="min-w-0 rounded-lg border border-white/[0.06] bg-[#0B0F14]/90 px-3 py-2.5">
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-100">
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+              <span>Requirements &amp; Privacy</span>
+            </div>
+            <div className="mt-1.5 space-y-1.5 text-[11px] leading-relaxed text-slate-400">
+              <p>
+                <span className="font-medium text-slate-200">
+                  Free Gemini API key required
+                </span>{' '}
+                —{' '}
+                <a
+                  href="https://aistudio.google.com/apikey"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-0.5 font-medium text-emerald-400 underline decoration-emerald-500/40 underline-offset-2 hover:text-emerald-300"
+                >
+                  <span>Get key in AI Studio</span>
+                  <ExternalLink className="h-2.5 w-2.5 shrink-0" />
+                </a>
+                .
+              </p>
+              <p>
+                <span className="font-medium text-slate-200">
+                  Privacy-first:
+                </span>{' '}
+                API key is stored only in your browser{' '}
+                <code className="rounded bg-white/[0.06] px-1 py-0.5 font-mono text-[10px] text-slate-300">
+                  localStorage
+                </code>
+                , frames are sent only on screen changes (4s cooldown), and
+                fixes only run/copy after your approval.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
