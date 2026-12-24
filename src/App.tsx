@@ -108,9 +108,12 @@ export function App() {
   const handleApplyFixToSandbox = useCallback(
     (alert: BugAlert) => {
       if (!alert.fixed_code) return;
-      sandbox.applyFixAndVerify(alert.id, alert.fixed_code);
+      const result = sandbox.applyFixAndVerify(alert.id, alert.fixed_code);
+      if (!result.valid) {
+        pipeline.reportInvalidFixFormat(alert.id, result);
+      }
     },
-    [sandbox],
+    [pipeline, sandbox],
   );
 
   const apiError = pipeline.apiError;

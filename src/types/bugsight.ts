@@ -11,6 +11,7 @@ export interface ActivityLogMeta {
   sizeKb?: number;
   source?: AnalysisSource;
   previewUrl?: string;
+  bugId?: string;
 }
 
 export interface ActivityLogEntry {
@@ -22,7 +23,10 @@ export interface ActivityLogEntry {
   meta?: ActivityLogMeta;
 }
 
+export type GeminiAnalysisStatus = 'quiet' | 'bug' | 'suppressed';
+
 export interface GeminiBugAnalysis {
+  status?: GeminiAnalysisStatus;
   has_error: boolean;
   error_id: string;
   error_title: string;
@@ -35,6 +39,7 @@ export interface GeminiBugAnalysis {
 export interface RecentErrorContext {
   error_id: string;
   error_title: string;
+  sandboxError?: string;
 }
 
 export interface BugAlert extends GeminiBugAnalysis {
@@ -45,6 +50,7 @@ export interface BugAlert extends GeminiBugAnalysis {
   approvedCommand: boolean;
   appliedFix: boolean;
   verifiedFixed: boolean;
+  fixValidationError?: string;
   previewUrl?: string;
   meta?: {
     width?: number;
@@ -55,11 +61,29 @@ export interface BugAlert extends GeminiBugAnalysis {
   };
 }
 
+export type AnalysisOutcome =
+  | {
+      status: 'quiet';
+      source: AnalysisSource;
+    }
+  | {
+      status: 'suppressed';
+      bugId: string;
+      title?: string;
+      source: AnalysisSource;
+    }
+  | {
+      status: 'detected';
+      bugId: string;
+      source: AnalysisSource;
+      alert: BugAlert;
+    };
+
 export interface ToastMessage {
   id: string;
   text: string;
   detail?: string;
-  tone?: 'success' | 'info' | 'error';
+  tone?: 'success' | 'info' | 'warning' | 'error';
 }
 
 export type GeminiErrorKind =

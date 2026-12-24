@@ -1,6 +1,8 @@
 import { ApiError, GoogleGenAI } from '@google/genai';
+import { sanitizeFixedCode } from '../utils/fixValidation';
 import type {
   ApiBannerError,
+  GeminiAnalysisStatus,
   GeminiBugAnalysis,
   RecentErrorContext,
 } from '../types/bugsight';
@@ -16,48 +18,60 @@ export const BUGSIGHT_SYSTEM_PROMPT = `You are BugSight, a proactive AI pair pro
 
 Analyze the captured view and follow these rules strictly:
 1. ONLY report genuine code bugs, syntax errors, compiler or type checker errors, uncaught runtime exceptions, or failing terminal/build/test output clearly visible in the capture.
-2. Stay quiet (set has_error to false and all string fields to "") when the developer is typing normally, editing incomplete lines without an error diagnostic, browsing docs, or viewing passing/healthy output.
+2. Stay quiet (set status to "quiet", has_error to false, and all string fields to "") ONLY when the developer is typing normally, editing incomplete lines without an error diagnostic, browsing docs, or viewing passing/healthy output with no visible error.
 3. Never invent issues or nitpick formatting, comments, or style preferences.
-4. Check the recently reported error_ids and titles provided in the prompt. If the visible error is the exact same unresolved bug already listed there, set has_error to false and leave all string fields empty ("") so you do not repeatedly alert on it.
-5. When has_error is true:
+4. Check the recently reported error_ids and titles provided in the prompt. If the visible error is the exact same unresolved bug already listed there:
+   - Set status to "suppressed", has_error to true, error_id to the EXACT matching error_id from the recent list, error_title to its title, and leave voice_summary, root_cause, fixed_code, and terminal_command as "".
+   - NEVER set status to "quiet" when a known error is still visible.
+5. When reporting a new bug (status: "bug", has_error: true):
    - error_id: short kebab-case slug uniquely identifying the specific bug (e.g. "ts-undefined-user-name", "missing-module-zod").
    - error_title: short 3-6 word title.
    - voice_summary: 1 crisp spoken sentence strictly under 20 words explaining the bug and the fix.
    - root_cause: concise 1-2 sentence explanation of why it happened.
-   - fixed_code: corrected code snippet if applicable (when analyzing JS sandbox code, provide the complete corrected runnable snippet so it can be applied directly back into the sandbox), otherwise "".
+   - fixed_code: corrected code snippet if applicable (when analyzing JS sandbox code, provide the complete corrected runnable script including top-level calls such as loadConfig()), otherwise "".
+     * Strictly format fixed_code as properly indented multi-line code using explicit \\n newline characters between lines.
+     * NEVER collapse multiple statements onto a single line.
+     * NEVER prefix executable code with a single-line // comment on the same line (omit header title comments like "// Async JSON Parse Error", or ensure any comment ends with a \\n newline before code starts).
    - terminal_command: exact terminal command to fix it if applicable, otherwise "".`;
 
 export const BUGSIGHT_RESPONSE_SCHEMA = {
   type: 'object',
   properties: {
+    status: {
+      type: 'string',
+      enum: ['quiet', 'bug', 'suppressed'],
+      description:
+        'Use "quiet" ONLY when no error is visible, "bug" when reporting a new error, or "suppressed" when the visible error matches a recently reported error_id.',
+    },
     has_error: {
       type: 'boolean',
       description:
-        'True only if a genuine code bug, syntax error, exception, or failing terminal error is clearly visible.',
+        'True if a genuine code bug, syntax error, exception, or failing terminal error is visible ("bug" or "suppressed"); false ONLY when no error is visible ("quiet").',
     },
     error_id: {
       type: 'string',
       description:
-        'Short kebab-case slug identifying the specific bug, or empty string when has_error is false.',
+        'Short kebab-case slug identifying the specific bug (including the matching slug when status is "suppressed"), or empty string ONLY when status is "quiet".',
     },
     error_title: {
       type: 'string',
       description:
-        'Short 3-6 word title describing the bug, or empty string when has_error is false.',
+        'Short 3-6 word title describing the bug, or empty string when status is "quiet".',
     },
     voice_summary: {
       type: 'string',
       description:
-        'One crisp spoken sentence under 20 words explaining the bug and fix, or empty string when has_error is false.',
+        'One crisp spoken sentence under 20 words explaining the bug and fix, or empty string when status is "quiet" or "suppressed".',
     },
     root_cause: {
       type: 'string',
       description:
-        'Concise 1-2 sentence explanation of the root cause, or empty string when has_error is false.',
+        'Concise 1-2 sentence explanation of the root cause, or empty string when status is "quiet" or "suppressed".',
     },
     fixed_code: {
       type: 'string',
-      description: 'Corrected code snippet if applicable, otherwise empty string.',
+      description:
+        'Properly formatted multi-line corrected code snippet using \\n newline characters if applicable, otherwise empty string. Never collapse multiple statements onto a single line, and never prefix executable code with a single-line // comment on the same line.',
     },
     terminal_command: {
       type: 'string',
@@ -66,6 +80,7 @@ export const BUGSIGHT_RESPONSE_SCHEMA = {
     },
   },
   required: [
+    'status',
     'has_error',
     'error_id',
     'error_title',
@@ -126,9 +141,14 @@ export function buildAnalysisPrompt(
         ? 'Uploaded/snapped photo of a code editor or terminal screen'
         : 'JavaScript sandbox code and runtime error output';
 
+  const sandboxFormattingRule =
+    source === 'sandbox'
+      ? '\nFormatting rule: Format fixed_code as clean multi-line JavaScript using \\n newlines. Never collapse statements onto one line, never prefix executable code with a // comment on the same line, and keep top-level calls intact so the snippet runs end-to-end.'
+      : '';
+
   const recentSection =
     recentErrors.length > 0
-      ? `\n\nRecently reported errors (last ${recentErrors.length} — DO NOT re-alert if one of these same unresolved bugs is still what is shown; return has_error: false instead):\n${recentErrors
+      ? `\n\nRecently reported errors (last ${recentErrors.length} — DO NOT re-alert if one of these same unresolved bugs is still what is shown; instead set status to "suppressed", set has_error to true, set error_id to that exact matching slug, and leave voice_summary, root_cause, fixed_code, and terminal_command empty ""):\n${recentErrors
           .slice(0, MAX_RECENT_ERRORS)
           .map((item) => `- ${item.error_id}: "${item.error_title}"`)
           .join('\n')}`
@@ -136,6 +156,7 @@ export function buildAnalysisPrompt(
 
   return [
     `Source: ${sourceLabel}.`,
+    sandboxFormattingRule,
     extraContext ? `\n${extraContext}` : '',
     recentSection,
     '\nReturn strict JSON matching the schema.',
@@ -191,8 +212,35 @@ export function parseGeminiVisionJson(rawText: string): GeminiBugAnalysis {
     });
   }
 
-  if (!record.has_error) {
+  const asString = (val: unknown): string =>
+    typeof val === 'string' ? val.trim() : '';
+
+  const rawStatus = asString(record.status).toLowerCase();
+  const explicitStatus: GeminiAnalysisStatus | undefined =
+    rawStatus === 'quiet' || rawStatus === 'bug' || rawStatus === 'suppressed'
+      ? rawStatus
+      : undefined;
+
+  if (explicitStatus === 'suppressed') {
+    const suppressedTitle = asString(record.error_title);
+    const suppressedId =
+      toKebabSlug(asString(record.error_id)) || toKebabSlug(suppressedTitle);
+
     return {
+      status: 'suppressed',
+      has_error: true,
+      error_id: suppressedId,
+      error_title: suppressedTitle,
+      voice_summary: '',
+      root_cause: '',
+      fixed_code: '',
+      terminal_command: '',
+    };
+  }
+
+  if (!record.has_error || explicitStatus === 'quiet') {
+    return {
+      status: 'quiet',
       has_error: false,
       error_id: '',
       error_title: '',
@@ -202,9 +250,6 @@ export function parseGeminiVisionJson(rawText: string): GeminiBugAnalysis {
       terminal_command: '',
     };
   }
-
-  const asString = (val: unknown): string =>
-    typeof val === 'string' ? val.trim() : '';
 
   const errorTitle = asString(record.error_title) || 'Code Error Detected';
   const errorId =
@@ -217,12 +262,13 @@ export function parseGeminiVisionJson(rawText: string): GeminiBugAnalysis {
     asString(record.voice_summary) || `${errorTitle}. ${rootCause}`;
 
   return {
+    status: 'bug',
     has_error: true,
     error_id: errorId,
     error_title: errorTitle,
     voice_summary: voiceSummary,
     root_cause: rootCause,
-    fixed_code: asString(record.fixed_code),
+    fixed_code: sanitizeFixedCode(asString(record.fixed_code)),
     terminal_command: asString(record.terminal_command),
   };
 }
@@ -231,7 +277,9 @@ export function isNewBugError(
   analysis: GeminiBugAnalysis,
   recentErrors: RecentErrorContext[],
 ): boolean {
-  if (!analysis.has_error || !analysis.error_id) return false;
+  if (!analysis.has_error || analysis.status === 'suppressed' || !analysis.error_id) {
+    return false;
+  }
   return !recentErrors.some((entry) => entry.error_id === analysis.error_id);
 }
 

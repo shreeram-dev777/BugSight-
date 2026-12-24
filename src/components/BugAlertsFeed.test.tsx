@@ -90,11 +90,20 @@ describe('BugAlertsFeed component', () => {
     expect(onDismissAlert).toHaveBeenCalledWith('alert-1');
   });
 
-  it('shows Verified Fixed! badge when alert fix is verified', async () => {
+  it('shows Verified Fixed! badge without wrapping timestamp, wraps code blocks cleanly, and surfaces invalid fix warning', async () => {
     await act(async () => {
       root.render(
         <BugAlertsFeed
-          alerts={[{ ...sampleAlert, appliedFix: true, verifiedFixed: true }]}
+          alerts={[
+            { ...sampleAlert, appliedFix: true, verifiedFixed: true },
+            {
+              ...sampleAlert,
+              id: 'alert-2',
+              error_id: 'js-invalid-json-missing-mode-value',
+              fixed_code:
+                '// Async JSON Parse Error async function loadConfig() { console.log("Port:", 5173); } loadConfig();',
+            },
+          ]}
           recentErrors={[]}
           onCopyCode={vi.fn()}
           onCopyCommand={vi.fn()}
@@ -107,5 +116,35 @@ describe('BugAlertsFeed component', () => {
     });
 
     expect(container.textContent).toContain('Verified Fixed!');
+    const timestampEl = container.querySelector('[data-testid="alert-timestamp"]');
+    const badgeEl = container.querySelector('[data-testid="alert-verified-badge"]');
+    const titleEl = container.querySelector('h3');
+
+    expect(timestampEl?.className).toContain('whitespace-nowrap');
+    expect(timestampEl?.className).toContain('shrink-0');
+    expect(badgeEl?.className).toContain('whitespace-nowrap');
+    expect(badgeEl?.className).toContain('shrink-0');
+    expect(titleEl?.className).toContain('min-w-0');
+    expect(titleEl?.className).toContain('flex-1');
+
+    // Suggested fix <pre> defaults to wrapping without horizontal overflow
+    const firstPre = container.querySelector('pre');
+    expect(firstPre?.className).toContain('whitespace-pre-wrap');
+    expect(firstPre?.className).toContain('break-words');
+
+    // Toggle wrap off -> switches to overflow-x-auto whitespace-pre
+    const wrapToggle = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Wrap'),
+    );
+    await act(async () => {
+      wrapToggle?.click();
+    });
+    expect(container.querySelector('pre')?.className).toContain('overflow-x-auto');
+
+    // Inline warning renders for single-line // commented fix
+    const warningBanner = container.querySelector('[data-testid="invalid-fix-warning"]');
+    expect(warningBanner?.textContent).toContain(
+      'Invalid fix format received from Gemini — please retry',
+    );
   });
 });

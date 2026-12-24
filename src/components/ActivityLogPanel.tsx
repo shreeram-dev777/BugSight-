@@ -28,6 +28,18 @@ export function ActivityLogPanel({ logs, onClearLogs }: ActivityLogPanelProps) {
   const [filter, setFilter] = useState<'all' | LogCategory>('all');
   const [expandedPreviewId, setExpandedPreviewId] = useState<string | null>(null);
 
+  const counts: Record<'all' | LogCategory, number> = {
+    all: logs.length,
+    analysis: 0,
+    capture: 0,
+    sandbox: 0,
+    voice: 0,
+    system: 0,
+  };
+  for (const entry of logs) {
+    counts[entry.category] += 1;
+  }
+
   const visibleLogs =
     filter === 'all' ? logs : logs.filter((entry) => entry.category === filter);
 
@@ -65,22 +77,33 @@ export function ActivityLogPanel({ logs, onClearLogs }: ActivityLogPanelProps) {
 
       {/* Filters */}
       <div className="flex flex-wrap gap-1.5 border-b border-white/[0.06] px-4 py-2.5">
-        {FILTER_OPTIONS.map((opt) => (
-          <button
-            key={opt.value}
-            id={`activity-filter-${opt.value}`}
-            type="button"
-            aria-pressed={filter === opt.value}
-            onClick={() => setFilter(opt.value)}
-            className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
-              filter === opt.value
-                ? 'bg-[#1A2433] text-slate-100'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            {opt.label}
-          </button>
-        ))}
+        {FILTER_OPTIONS.map((opt) => {
+          const count = counts[opt.value];
+          const isActive = filter === opt.value;
+          const isEmpty = count === 0;
+
+          return (
+            <button
+              key={opt.value}
+              id={`activity-filter-${opt.value}`}
+              type="button"
+              aria-pressed={isActive}
+              data-count={count}
+              onClick={() => setFilter(opt.value)}
+              className={`rounded-md px-2.5 py-1 text-[11px] font-medium tabular-nums transition-colors cursor-pointer ${
+                isActive
+                  ? isEmpty
+                    ? 'bg-[#1A2433] text-slate-300 opacity-75'
+                    : 'bg-[#1A2433] text-slate-100'
+                  : isEmpty
+                    ? 'text-slate-500 opacity-50 hover:text-slate-300 hover:opacity-80'
+                    : 'text-slate-300 hover:bg-white/[0.04] hover:text-slate-100'
+              }`}
+            >
+              {opt.label} ({count})
+            </button>
+          );
+        })}
       </div>
 
       {/* Log Stream */}

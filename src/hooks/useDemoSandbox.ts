@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SANDBOX_PRESETS, buildSandboxSrcDoc } from '../data/sandboxPresets';
+import {
+  validateSandboxFixCode,
+  type FixValidationResult,
+} from '../utils/fixValidation';
 import type { LogCategory, SandboxConsoleItem } from '../types/bugsight';
 
 function createRunId(): string {
@@ -73,6 +77,17 @@ export function useDemoSandbox({
   const runCode = useCallback(
     (overrideCode?: string, verifyingAlertId?: string) => {
       const targetCode = overrideCode ?? codeRef.current;
+
+      if (verifyingAlertId) {
+        const validation = validateSandboxFixCode(targetCode);
+        if (!validation.valid) {
+          pendingVerifyRef.current = null;
+          setVerifiedFixed(false);
+          setIsRunning(false);
+          return validation;
+        }
+      }
+
       const runId = createRunId();
       activeRunIdRef.current = runId;
       codeRef.current = targetCode;
@@ -98,16 +113,22 @@ export function useDemoSandbox({
             : 'Auto-analyze paused',
       );
       setSrcDoc(buildSandboxSrcDoc(targetCode, runId));
+      return { valid: true } satisfies FixValidationResult;
     },
     [],
   );
 
   const applyFixAndVerify = useCallback(
-    (alertId: string, fixedCode: string) => {
+    (alertId: string, fixedCode: string): FixValidationResult => {
+      const validation = validateSandboxFixCode(fixedCode);
+      if (!validation.valid) {
+        setVerifiedFixed(false);
+        return validation;
+      }
       setIsOpen(true);
       setCodeState(fixedCode);
       setActivePresetId(null);
-      runCode(fixedCode, alertId);
+      return runCode(fixedCode, alertId);
     },
     [runCode],
   );
@@ -172,7 +193,8 @@ export function useDemoSandbox({
         const pending = pendingVerifyRef.current;
         if (pending && pending.runId === data.runId) {
           pendingVerifyRef.current = null;
-          if (!data.hasError) {
+          const hasExecutableFix = validateSandboxFixCode(codeRef.current).valid;
+          if (!data.hasError && hasExecutableFix) {
             setVerifiedFixed(true);
             callbacksRef.current.onFixVerified(pending.alertId, true);
           } else {

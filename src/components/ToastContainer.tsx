@@ -1,4 +1,4 @@
-import { CheckCircle2, Info, X, AlertCircle } from 'lucide-react';
+import { CheckCircle2, Info, X, AlertCircle, AlertTriangle } from 'lucide-react';
 import type { ToastMessage } from '../types/bugsight';
 
 interface ToastContainerProps {
@@ -20,23 +20,29 @@ export function ToastContainer({ toasts, onDismiss }: ToastContainerProps) {
         const Icon =
           tone === 'error'
             ? AlertCircle
-            : tone === 'info'
-              ? Info
-              : CheckCircle2;
+            : tone === 'warning'
+              ? AlertTriangle
+              : tone === 'info'
+                ? Info
+                : CheckCircle2;
 
         const toneClass =
           tone === 'error'
             ? 'border-rose-500/40 bg-[#18131A] text-rose-100'
-            : tone === 'info'
-              ? 'border-sky-500/40 bg-[#111923] text-sky-100'
-              : 'border-emerald-500/40 bg-[#101C18] text-emerald-100';
+            : tone === 'warning'
+              ? 'border-amber-500/45 bg-[#1B1710] text-amber-100'
+              : tone === 'info'
+                ? 'border-sky-500/40 bg-[#111923] text-sky-100'
+                : 'border-emerald-500/40 bg-[#101C18] text-emerald-100';
 
         const iconClass =
           tone === 'error'
             ? 'text-rose-400'
-            : tone === 'info'
-              ? 'text-sky-400'
-              : 'text-emerald-400';
+            : tone === 'warning'
+              ? 'text-amber-400'
+              : tone === 'info'
+                ? 'text-sky-400'
+                : 'text-emerald-400';
 
         return (
           <div

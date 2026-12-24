@@ -45,14 +45,30 @@ describe('ActivityLogPanel component', () => {
     },
   ];
 
-  it('includes a System filter tab that filters SYSTEM-tagged entries directly', async () => {
+  it('shows live counts on all 6 tabs, dims 0-count tabs, and filters System entries', async () => {
     await act(async () => {
       root.render(<ActivityLogPanel logs={logs} onClearLogs={vi.fn()} />);
     });
 
+    const allTab = container.querySelector('#activity-filter-all') as HTMLButtonElement | null;
+    const analysisTab = container.querySelector('#activity-filter-analysis') as HTMLButtonElement | null;
+    const captureTab = container.querySelector('#activity-filter-capture') as HTMLButtonElement | null;
+    const sandboxTab = container.querySelector('#activity-filter-sandbox') as HTMLButtonElement | null;
+    const voiceTab = container.querySelector('#activity-filter-voice') as HTMLButtonElement | null;
     const systemTab = container.querySelector('#activity-filter-system') as HTMLButtonElement | null;
-    expect(systemTab).not.toBeNull();
-    expect(systemTab?.textContent).toBe('System');
+
+    expect(allTab?.textContent).toBe('All (3)');
+    expect(analysisTab?.textContent).toBe('Analysis (1)');
+    expect(captureTab?.textContent).toBe('Capture (0)');
+    expect(sandboxTab?.textContent).toBe('Sandbox (0)');
+    expect(voiceTab?.textContent).toBe('Voice (1)');
+    expect(systemTab?.textContent).toBe('System (1)');
+
+    // 0-count tabs are subtly dimmed while active tabs are not
+    expect(captureTab?.className).toContain('opacity-50');
+    expect(sandboxTab?.className).toContain('opacity-50');
+    expect(analysisTab?.className).not.toContain('opacity-50');
+    expect(systemTab?.className).not.toContain('opacity-50');
 
     expect(container.textContent).toContain('Gemini API Key Required');
     expect(container.textContent).toContain('Frame sent for analysis');

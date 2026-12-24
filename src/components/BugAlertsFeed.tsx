@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import {
+  AlertTriangle,
   Check,
   CheckCircle2,
   Copy,
@@ -7,9 +9,11 @@ import {
   Terminal,
   Trash2,
   Volume2,
+  WrapText,
   X,
 } from 'lucide-react';
 import type { BugAlert, RecentErrorContext } from '../types/bugsight';
+import { validateSandboxFixCode } from '../utils/fixValidation';
 import { CodeBlock } from './CodeBlock';
 
 interface BugAlertsFeedProps {
@@ -39,6 +43,8 @@ export function BugAlertsFeed({
   onDismissAlert,
   onClearAlerts,
 }: BugAlertsFeedProps) {
+  const [wrapFixCode, setWrapFixCode] = useState(true);
+
   return (
     <section
       id="bug-alerts-feed"
@@ -112,146 +118,216 @@ export function BugAlertsFeed({
         </div>
       ) : (
         <div className="mt-4 space-y-3">
-          {alerts.map((alert) => (
-            <article
-              key={alert.id}
-              data-alert-id={alert.id}
-              className={`min-w-0 rounded-lg border bg-[#0B0F14] p-4 ${
-                alert.verifiedFixed
-                  ? 'border-emerald-500/35'
-                  : 'border-rose-500/25'
-              }`}
-            >
-              {/* Card Header */}
-              <div className="flex items-start justify-between gap-3">
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="rounded border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wide text-sky-300">
-                      {SOURCE_LABELS[alert.source]}
-                    </span>
-                    <span className="rounded border border-white/10 bg-white/[0.04] px-2 py-0.5 font-mono text-[10px] text-slate-400">
-                      {alert.error_id}
-                    </span>
+          {alerts.map((alert) => {
+            const fixValidation = alert.fixed_code
+              ? validateSandboxFixCode(alert.fixed_code)
+              : null;
+            const inlineFixWarning =
+              alert.fixValidationError ??
+              (fixValidation && !fixValidation.valid
+                ? fixValidation.reason
+                : undefined);
+
+            return (
+              <article
+                key={alert.id}
+                data-alert-id={alert.id}
+                className={`min-w-0 rounded-lg border bg-[#0B0F14] p-4 ${
+                  alert.verifiedFixed
+                    ? 'border-emerald-500/35'
+                    : 'border-rose-500/25'
+                }`}
+              >
+                {/* Card Header */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                      <span className="shrink-0 whitespace-nowrap rounded border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wide text-sky-300">
+                        {SOURCE_LABELS[alert.source]}
+                      </span>
+                      <span
+                        className="min-w-0 truncate rounded border border-white/10 bg-white/[0.04] px-2 py-0.5 font-mono text-[10px] text-slate-400"
+                        title={alert.error_id}
+                      >
+                        {alert.error_id}
+                      </span>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+                      <span
+                        data-testid="alert-timestamp"
+                        className="shrink-0 whitespace-nowrap font-mono text-[10px] tabular-nums text-slate-500"
+                      >
+                        {new Date(alert.timestamp).toLocaleTimeString()}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onDismissAlert(alert.id)}
+                        aria-label={`Dismiss ${alert.error_title}`}
+                        className="shrink-0 rounded-lg p-1 text-slate-400 hover:bg-white/[0.06] hover:text-slate-200 cursor-pointer"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start justify-between gap-2">
+                    <h3 className="min-w-0 flex-1 text-sm font-semibold text-slate-100">
+                      {alert.error_title}
+                    </h3>
                     {alert.verifiedFixed && (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
-                        <CheckCircle2 className="h-3 w-3" />
+                      <span
+                        data-testid="alert-verified-badge"
+                        className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300"
+                      >
+                        <CheckCircle2 className="h-3 w-3 shrink-0" />
                         <span>Verified Fixed!</span>
                       </span>
                     )}
-                    <span className="font-mono text-[10px] tabular-nums text-slate-500">
-                      {new Date(alert.timestamp).toLocaleTimeString()}
-                    </span>
                   </div>
-                  <h3 className="text-sm font-semibold text-slate-100">
-                    {alert.error_title}
-                  </h3>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => onDismissAlert(alert.id)}
-                  aria-label={`Dismiss ${alert.error_title}`}
-                  className="rounded-lg p-1 text-slate-400 hover:bg-white/[0.06] hover:text-slate-200 cursor-pointer"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
+                {/* Root Cause & Optional Frame Thumbnail */}
+                <div className="mt-2.5 flex flex-col gap-3 sm:flex-row">
+                  {alert.previewUrl && (
+                    <img
+                      src={alert.previewUrl}
+                      alt={`Frame for ${alert.error_title}`}
+                      className="h-20 w-36 shrink-0 rounded-md border border-white/10 bg-black object-cover"
+                    />
+                  )}
+                  <div className="min-w-0 space-y-1.5 text-xs">
+                    <p className="leading-relaxed text-slate-300">
+                      {alert.root_cause}
+                    </p>
+                    <p className="font-mono text-[11px] text-amber-300/90">
+                      Voice: &quot;{alert.voice_summary}&quot;
+                    </p>
+                  </div>
+                </div>
 
-              {/* Root Cause & Optional Frame Thumbnail */}
-              <div className="mt-2.5 flex flex-col gap-3 sm:flex-row">
-                {alert.previewUrl && (
-                  <img
-                    src={alert.previewUrl}
-                    alt={`Frame for ${alert.error_title}`}
-                    className="h-20 w-36 shrink-0 rounded-md border border-white/10 bg-black object-cover"
-                  />
+                {/* Syntax-Highlighted fixed_code */}
+                {alert.fixed_code && (
+                  <div className="mt-3 overflow-hidden rounded-lg border border-white/[0.08] bg-[#111720]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-3 py-1.5">
+                      <span className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                        Suggested Fix
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          aria-pressed={wrapFixCode}
+                          onClick={() => setWrapFixCode((prev) => !prev)}
+                          title={
+                            wrapFixCode
+                              ? 'Disable line wrapping'
+                              : 'Enable line wrapping'
+                          }
+                          className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[10px] font-medium transition-colors cursor-pointer ${
+                            wrapFixCode
+                              ? 'border-sky-500/35 bg-sky-500/10 text-sky-300'
+                              : 'border-white/10 bg-white/[0.04] text-slate-400 hover:text-slate-200'
+                          }`}
+                        >
+                          <WrapText className="h-3 w-3" />
+                          <span>{wrapFixCode ? 'Wrap' : 'Scroll'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onCopyCode(alert)}
+                          className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                            alert.approvedCode
+                              ? 'border border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                              : 'bg-emerald-600 text-white hover:bg-emerald-500'
+                          }`}
+                        >
+                          {alert.approvedCode ? (
+                            <>
+                              <Check className="h-3 w-3" />
+                              <span>Copied!</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3 w-3" />
+                              <span>Approve &amp; Copy Code</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                    {inlineFixWarning && (
+                      <div
+                        role="alert"
+                        data-testid="invalid-fix-warning"
+                        className="flex items-start gap-2 border-b border-amber-500/25 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200"
+                      >
+                        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
+                        <div className="min-w-0">
+                          <p className="font-semibold">{inlineFixWarning}</p>
+                          {fixValidation?.detail && (
+                            <p className="mt-0.5 opacity-85">
+                              {fixValidation.detail}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                    <div className="p-3">
+                      <CodeBlock
+                        code={alert.fixed_code}
+                        language="js"
+                        wrap={wrapFixCode}
+                      />
+                    </div>
+                  </div>
                 )}
-                <div className="space-y-1.5 text-xs">
-                  <p className="leading-relaxed text-slate-300">
-                    {alert.root_cause}
-                  </p>
-                  <p className="font-mono text-[11px] text-amber-300/90">
-                    Voice: &quot;{alert.voice_summary}&quot;
-                  </p>
-                </div>
-              </div>
 
-              {/* Syntax-Highlighted fixed_code */}
-              {alert.fixed_code && (
-                <div className="mt-3 overflow-hidden rounded-lg border border-white/[0.08] bg-[#111720]">
-                  <div className="flex items-center justify-between border-b border-white/[0.06] px-3 py-1.5">
-                    <span className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
-                      Suggested Fix
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => onCopyCode(alert)}
-                      className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
-                        alert.approvedCode
-                          ? 'border border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-                          : 'bg-emerald-600 text-white hover:bg-emerald-500'
-                      }`}
-                    >
-                      {alert.approvedCode ? (
-                        <>
-                          <Check className="h-3 w-3" />
-                          <span>Copied!</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-3 w-3" />
-                          <span>Approve &amp; Copy Code</span>
-                        </>
-                      )}
-                    </button>
+                {/* Syntax-Highlighted terminal_command */}
+                {alert.terminal_command && (
+                  <div className="mt-2.5 overflow-hidden rounded-lg border border-white/[0.08] bg-[#111720]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-3 py-1.5">
+                      <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                        <Terminal className="h-3 w-3" />
+                        <span>Terminal Fix</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onCopyCommand(alert)}
+                        className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                          alert.approvedCommand
+                            ? 'border border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                            : 'border border-sky-500/40 bg-sky-500/15 text-sky-200 hover:bg-sky-500/25'
+                        }`}
+                      >
+                        {alert.approvedCommand ? (
+                          <>
+                            <Check className="h-3 w-3" />
+                            <span>Copied!</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3 w-3" />
+                            <span>Approve &amp; Copy Command</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                    <div className="flex items-start gap-2 px-3 py-2.5">
+                      <span className="select-none font-mono text-xs text-slate-500">
+                        $
+                      </span>
+                      <CodeBlock
+                        code={alert.terminal_command}
+                        language="bash"
+                        wrap={true}
+                        className="min-w-0 flex-1"
+                      />
+                    </div>
                   </div>
-                  <div className="p-3">
-                    <CodeBlock code={alert.fixed_code} language="js" />
-                  </div>
-                </div>
-              )}
+                )}
 
-              {/* Syntax-Highlighted terminal_command */}
-              {alert.terminal_command && (
-                <div className="mt-2.5 overflow-hidden rounded-lg border border-white/[0.08] bg-[#111720]">
-                  <div className="flex items-center justify-between border-b border-white/[0.06] px-3 py-1.5">
-                    <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-slate-400">
-                      <Terminal className="h-3 w-3" />
-                      <span>Terminal Fix</span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => onCopyCommand(alert)}
-                      className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
-                        alert.approvedCommand
-                          ? 'border border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-                          : 'border border-sky-500/40 bg-sky-500/15 text-sky-200 hover:bg-sky-500/25'
-                      }`}
-                    >
-                      {alert.approvedCommand ? (
-                        <>
-                          <Check className="h-3 w-3" />
-                          <span>Copied!</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-3 w-3" />
-                          <span>Approve &amp; Copy Command</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                  <div className="flex items-center gap-2 px-3 py-2.5">
-                    <span className="select-none font-mono text-xs text-slate-500">
-                      $
-                    </span>
-                    <CodeBlock code={alert.terminal_command} language="bash" />
-                  </div>
-                </div>
-              )}
-
-              {/* Card Action Footer */}
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                {/* Card Action Footer */}
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                 <button
                   type="button"
                   onClick={() => onDismissAlert(alert.id)}
@@ -297,9 +373,10 @@ export function BugAlertsFeed({
                 </div>
               </div>
             </article>
-          ))}
-        </div>
-      )}
+              );
+            })}
+          </div>
+        )}
     </section>
   );
 }

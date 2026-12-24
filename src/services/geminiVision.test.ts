@@ -21,6 +21,7 @@ describe('geminiVision service', () => {
   it('parses quiet has_error=false JSON responses cleanly', () => {
     const result = parseGeminiVisionJson(
       JSON.stringify({
+        status: 'quiet',
         has_error: false,
         error_id: 'ignored',
         error_title: 'ignored',
@@ -32,6 +33,7 @@ describe('geminiVision service', () => {
     );
 
     expect(result).toEqual({
+      status: 'quiet',
       has_error: false,
       error_id: '',
       error_title: '',
@@ -42,10 +44,46 @@ describe('geminiVision service', () => {
     });
   });
 
-  it('parses bug detections and normalizes error_id to kebab-case', () => {
+  it('parses suppressed duplicate responses explicitly with preserved error_id', () => {
+    const result = parseGeminiVisionJson(
+      JSON.stringify({
+        status: 'suppressed',
+        has_error: false,
+        error_id: 'js_invalid_json_missing_mode_value',
+        error_title: 'Invalid JSON Configuration String',
+        voice_summary: '',
+        root_cause: '',
+        fixed_code: '',
+        terminal_command: '',
+      }),
+    );
+
+    expect(result).toEqual({
+      status: 'suppressed',
+      has_error: true,
+      error_id: 'js-invalid-json-missing-mode-value',
+      error_title: 'Invalid JSON Configuration String',
+      voice_summary: '',
+      root_cause: '',
+      fixed_code: '',
+      terminal_command: '',
+    });
+  });
+
+  it('enforces multi-line \\n fixed_code rules without leading // comments in prompt and schema', () => {
+    expect(BUGSIGHT_SYSTEM_PROMPT).toContain('\\n');
+    expect(BUGSIGHT_SYSTEM_PROMPT).toContain('NEVER collapse multiple statements onto a single line');
+    expect(BUGSIGHT_SYSTEM_PROMPT).toContain('NEVER prefix executable code with a single-line // comment on the same line');
+    expect(BUGSIGHT_RESPONSE_SCHEMA.properties.fixed_code.description).toContain('multi-line');
+    expect(BUGSIGHT_RESPONSE_SCHEMA.properties.fixed_code.description).toContain('\\n');
+    expect(BUGSIGHT_RESPONSE_SCHEMA.properties.status.enum).toEqual(['quiet', 'bug', 'suppressed']);
+  });
+
+  it('parses bug detections, strips code fences from fixed_code, and normalizes error_id to kebab-case', () => {
     const result = parseGeminiVisionJson(
       '```json\n' +
         JSON.stringify({
+          status: 'bug',
           has_error: true,
           error_id: 'TypeError_Undefined_UserProfile',
           error_title: 'Undefined User Profile Access',
@@ -53,15 +91,20 @@ describe('geminiVision service', () => {
             'Guard userProfile with optional chaining before accessing name.',
           root_cause:
             'userProfile is undefined when accessing userProfile.name on line 4.',
-          fixed_code: 'const displayName = userProfile?.name?.toUpperCase() ?? "";',
+          fixed_code:
+            '```js\nconst displayName = userProfile?.name?.toUpperCase() ?? "";\n```',
           terminal_command: '',
         }) +
         '\n```',
     );
 
+    expect(result.status).toBe('bug');
     expect(result.has_error).toBe(true);
     expect(result.error_id).toBe('typeerror-undefined-userprofile');
     expect(result.error_title).toBe('Undefined User Profile Access');
+    expect(result.fixed_code).toBe(
+      'const displayName = userProfile?.name?.toUpperCase() ?? "";',
+    );
     expect(result.terminal_command).toBe('');
   });
 

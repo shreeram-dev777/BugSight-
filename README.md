@@ -35,7 +35,7 @@ flowchart LR
 1. **Downsampled Diffing**: Every 1,000 ms, the current video frame is drawn onto a `64×36` canvas (`2,304` pixels) and compared against the previous frame (`computePixelDiffPercent`). Subtle codec shimmer (`<= 12` mean RGB channel delta) is filtered out.
 2. **Gated Analysis Triggers**: Only when visual change strictly exceeds **4%** and at least **4 seconds** have elapsed since the last analysis (`shouldTriggerAnalysis`) does BugSight compress the full frame proportionally to **~720p JPEG** (`<= 1280×720`) and invoke Gemini.
 3. **Structured Output Schema**: Responses are constrained via `response_format` (`application/json`) to:
-   - `has_error`, `error_id`, `error_title`, `voice_summary`, `root_cause`, `fixed_code`, `terminal_command`.
+   - `status` (`"quiet" | "bug" | "suppressed"`), `has_error`, `error_id`, `error_title`, `voice_summary`, `root_cause`, `fixed_code`, `terminal_command`.
 4. **Resilient Error Handling**: Missing or invalid API keys (`401`/`403`/`API_KEY_INVALID`) and rate limits (`429`/`RESOURCE_EXHAUSTED`) display recoverable UI banners (without starting a cooldown when no API key is configured, and with a consistent 4s cooldown on API requests) instead of crashing.
 
 ---

@@ -11,8 +11,14 @@ import {
 import { resolveGeminiApiKey } from '../services/settings';
 import { speakAlert, stopSpeaking } from '../services/voiceAlert';
 import { copyTextToClipboard } from '../utils/clipboard';
+import {
+  INVALID_FIX_WARNING,
+  validateSandboxFixCode,
+  type FixValidationResult,
+} from '../utils/fixValidation';
 import type {
   ActivityLogEntry,
+  AnalysisOutcome,
   AnalysisSource,
   ApiBannerError,
   BugAlert,
@@ -43,6 +49,7 @@ export function useAnalysisPipeline({ isMuted }: UseAnalysisPipelineOptions) {
   const [recentErrors, setRecentErrors] = useState<RecentErrorContext[]>([]);
   const [apiError, setApiError] = useState<ApiBannerError | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [lastOutcome, setLastOutcome] = useState<AnalysisOutcome | null>(null);
   const [lastPayloadMeta, setLastPayloadMeta] = useState<{
     width: number;
     height: number;
@@ -56,8 +63,13 @@ export function useAnalysisPipeline({ isMuted }: UseAnalysisPipelineOptions) {
   const lastAnalysisAtRef = useRef(0);
   const cooldownTimerRef = useRef<number | null>(null);
   const recentErrorsRef = useRef<RecentErrorContext[]>([]);
+  const alertsRef = useRef<BugAlert[]>([]);
   const apiErrorRef = useRef<ApiBannerError | null>(null);
   const isMutedRef = useRef(isMuted);
+
+  useEffect(() => {
+    alertsRef.current = alerts;
+  }, [alerts]);
 
   useEffect(() => {
     apiErrorRef.current = apiError;
@@ -225,31 +237,88 @@ export function useAnalysisPipeline({ isMuted }: UseAnalysisPipelineOptions) {
       source: AnalysisSource,
       meta: BugAlert['meta'],
       previewUrl?: string,
-    ) => {
+    ): AnalysisOutcome => {
       apiErrorRef.current = null;
       setApiError(null);
 
-      if (!analysis.has_error) {
+      const isExplicitSuppressed = analysis.status === 'suppressed';
+      const isRepeatedBug =
+        analysis.has_error && !isNewBugError(analysis, recentErrorsRef.current);
+
+      if (isExplicitSuppressed || isRepeatedBug) {
+        const matchedRecent =
+          recentErrorsRef.current.find(
+            (entry) => entry.error_id === analysis.error_id,
+          ) ??
+          (meta?.sandboxError
+            ? recentErrorsRef.current.find(
+                (entry) =>
+                  entry.sandboxError && entry.sandboxError === meta.sandboxError,
+              )
+            : undefined) ??
+          (isExplicitSuppressed ? recentErrorsRef.current[0] : undefined);
+
+        const bugId =
+          analysis.error_id || matchedRecent?.error_id || 'repeated-bug';
+        const title = analysis.error_title || matchedRecent?.error_title;
+        const outcome: AnalysisOutcome = {
+          status: 'suppressed',
+          bugId,
+          title,
+          source,
+        };
+        setLastOutcome(outcome);
+        appendLog(
+          'analysis',
+          `Suppressed duplicate alert (${bugId}) — Source: ${source}`,
+          title,
+          { source, bugId },
+        );
+        return outcome;
+      }
+
+      if (!analysis.has_error || analysis.status === 'quiet') {
+        if (source === 'sandbox' && meta?.sandboxError) {
+          const matchedSandboxRecent = recentErrorsRef.current.find(
+            (entry) =>
+              entry.sandboxError && entry.sandboxError === meta.sandboxError,
+          );
+          if (matchedSandboxRecent) {
+            const outcome: AnalysisOutcome = {
+              status: 'suppressed',
+              bugId: matchedSandboxRecent.error_id,
+              title: matchedSandboxRecent.error_title,
+              source,
+            };
+            setLastOutcome(outcome);
+            appendLog(
+              'analysis',
+              `Suppressed duplicate alert (${matchedSandboxRecent.error_id}) — Source: ${source}`,
+              matchedSandboxRecent.error_title,
+              { source, bugId: matchedSandboxRecent.error_id },
+            );
+            return outcome;
+          }
+        }
+
+        const outcome: AnalysisOutcome = {
+          status: 'quiet',
+          source,
+        };
+        setLastOutcome(outcome);
         appendLog(
           'analysis',
           'No error detected (quiet)',
           `Source: ${source}`,
+          { source },
         );
-        return;
-      }
-
-      if (!isNewBugError(analysis, recentErrorsRef.current)) {
-        appendLog(
-          'analysis',
-          `Duplicate bug suppressed (${analysis.error_id})`,
-          analysis.error_title,
-        );
-        return;
+        return outcome;
       }
 
       const nextRecent = pushRecentError(recentErrorsRef.current, {
         error_id: analysis.error_id,
         error_title: analysis.error_title,
+        sandboxError: meta?.sandboxError,
       });
       recentErrorsRef.current = nextRecent;
       setRecentErrors(nextRecent);
@@ -267,13 +336,26 @@ export function useAnalysisPipeline({ isMuted }: UseAnalysisPipelineOptions) {
         meta,
       };
 
-      setAlerts((prev) => [newAlert, ...prev].slice(0, 50));
+      const nextAlerts = [newAlert, ...alertsRef.current].slice(0, 50);
+      alertsRef.current = nextAlerts;
+      setAlerts(nextAlerts);
+
+      const outcome: AnalysisOutcome = {
+        status: 'detected',
+        bugId: analysis.error_id,
+        source,
+        alert: newAlert,
+      };
+      setLastOutcome(outcome);
+
       appendLog(
         'analysis',
         `Bug alert: ${analysis.error_title}`,
         `${analysis.error_id} · ${analysis.voice_summary}`,
+        { source, bugId: analysis.error_id },
       );
       emitVoiceAlert(analysis.voice_summary);
+      return outcome;
     },
     [appendLog, emitVoiceAlert],
   );
@@ -467,11 +549,11 @@ export function useAnalysisPipeline({ isMuted }: UseAnalysisPipelineOptions) {
       if (!alert.fixed_code) return false;
       const copied = await copyTextToClipboard(alert.fixed_code);
       if (copied) {
-        setAlerts((prev) =>
-          prev.map((item) =>
-            item.id === alert.id ? { ...item, approvedCode: true } : item,
-          ),
+        const nextAlerts = alertsRef.current.map((item) =>
+          item.id === alert.id ? { ...item, approvedCode: true } : item,
         );
+        alertsRef.current = nextAlerts;
+        setAlerts(nextAlerts);
         showToast('Copied!', `Code fix for "${alert.error_title}" copied`, 'success');
         appendLog('system', 'Approved & copied fixed code', alert.error_title);
         return true;
@@ -492,11 +574,11 @@ export function useAnalysisPipeline({ isMuted }: UseAnalysisPipelineOptions) {
       if (!alert.terminal_command) return false;
       const copied = await copyTextToClipboard(alert.terminal_command);
       if (copied) {
-        setAlerts((prev) =>
-          prev.map((item) =>
-            item.id === alert.id ? { ...item, approvedCommand: true } : item,
-          ),
+        const nextAlerts = alertsRef.current.map((item) =>
+          item.id === alert.id ? { ...item, approvedCommand: true } : item,
         );
+        alertsRef.current = nextAlerts;
+        setAlerts(nextAlerts);
         showToast('Copied!', alert.terminal_command, 'success');
         appendLog(
           'system',
@@ -516,15 +598,57 @@ export function useAnalysisPipeline({ isMuted }: UseAnalysisPipelineOptions) {
     [appendLog, showToast],
   );
 
+  const reportInvalidFixFormat = useCallback(
+    (alertId: string, validation: FixValidationResult) => {
+      const warning = validation.reason ?? INVALID_FIX_WARNING;
+      const nextAlerts = alertsRef.current.map((item) =>
+        item.id === alertId
+          ? {
+              ...item,
+              appliedFix: false,
+              verifiedFixed: false,
+              fixValidationError: warning,
+            }
+          : item,
+      );
+      alertsRef.current = nextAlerts;
+      setAlerts(nextAlerts);
+      showToast(warning, validation.detail, 'warning');
+      appendLog('sandbox', warning, validation.detail);
+    },
+    [appendLog, showToast],
+  );
+
   const markFixVerified = useCallback(
     (alertId: string, verified: boolean) => {
-      setAlerts((prev) =>
-        prev.map((item) =>
-          item.id === alertId
-            ? { ...item, appliedFix: true, verifiedFixed: verified }
-            : item,
-        ),
+      const target = alertsRef.current.find((item) => item.id === alertId);
+      if (verified) {
+        const validation = target?.fixed_code
+          ? validateSandboxFixCode(target.fixed_code)
+          : {
+              valid: false,
+              reason: INVALID_FIX_WARNING,
+              detail: 'No executable fix code present.',
+            };
+        if (!validation.valid) {
+          reportInvalidFixFormat(alertId, validation);
+          return;
+        }
+      }
+
+      const nextAlerts = alertsRef.current.map((item) =>
+        item.id === alertId
+          ? {
+              ...item,
+              appliedFix: true,
+              verifiedFixed: verified,
+              fixValidationError: undefined,
+            }
+          : item,
       );
+      alertsRef.current = nextAlerts;
+      setAlerts(nextAlerts);
+
       if (verified) {
         showToast('Verified Fixed!', 'Sandbox re-ran with zero errors', 'success');
         appendLog(
@@ -545,26 +669,28 @@ export function useAnalysisPipeline({ isMuted }: UseAnalysisPipelineOptions) {
         );
       }
     },
-    [appendLog, showToast],
+    [appendLog, reportInvalidFixFormat, showToast],
   );
 
   const dismissAlert = useCallback(
     (id: string) => {
-      setAlerts((prev) => {
-        const target = prev.find((item) => item.id === id);
-        if (target) {
-          appendLog('system', 'Dismissed bug alert', target.error_title);
-        }
-        return prev.filter((item) => item.id !== id);
-      });
+      const target = alertsRef.current.find((item) => item.id === id);
+      if (target) {
+        appendLog('system', 'Dismissed bug alert', target.error_title);
+      }
+      const nextAlerts = alertsRef.current.filter((item) => item.id !== id);
+      alertsRef.current = nextAlerts;
+      setAlerts(nextAlerts);
     },
     [appendLog],
   );
 
   const clearAlerts = useCallback(() => {
+    alertsRef.current = [];
     setAlerts([]);
     recentErrorsRef.current = [];
     setRecentErrors([]);
+    setLastOutcome(null);
     appendLog('system', 'Cleared Bug Alerts and deduplication history');
   }, [appendLog]);
 
@@ -580,6 +706,7 @@ export function useAnalysisPipeline({ isMuted }: UseAnalysisPipelineOptions) {
     recentErrors,
     apiError,
     toasts,
+    lastOutcome,
     lastPayloadMeta,
     appendLog,
     clearLogs,
@@ -591,6 +718,7 @@ export function useAnalysisPipeline({ isMuted }: UseAnalysisPipelineOptions) {
     analyzeSandboxError,
     copyCodeSnippet,
     copyTerminalCommand,
+    reportInvalidFixFormat,
     markFixVerified,
     dismissAlert,
     clearAlerts,

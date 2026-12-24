@@ -4,6 +4,7 @@ import { tokenizeCode, type TokenKind } from '../utils/syntaxHighlight';
 interface CodeBlockProps {
   code: string;
   language?: 'js' | 'bash';
+  wrap?: boolean;
   className?: string;
 }
 
@@ -20,13 +21,18 @@ const TOKEN_CLASSES: Record<TokenKind, string> = {
 export function CodeBlock({
   code,
   language = 'js',
+  wrap = true,
   className = '',
 }: CodeBlockProps) {
   const tokens = useMemo(() => tokenizeCode(code, language), [code, language]);
 
   return (
     <pre
-      className={`overflow-x-auto font-mono text-xs leading-relaxed ${className}`}
+      className={`font-mono text-xs leading-relaxed ${
+        wrap
+          ? 'whitespace-pre-wrap break-words'
+          : 'overflow-x-auto whitespace-pre'
+      } ${className}`}
     >
       <code>
         {tokens.map((token, idx) => (
