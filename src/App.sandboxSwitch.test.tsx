@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 
 describe('App sandbox console output stability across Mobile Preview switches', () => {
@@ -23,13 +23,14 @@ describe('App sandbox console output stability across Mobile Preview switches', 
   });
 
   afterEach(async () => {
+    vi.restoreAllMocks();
     await act(async () => {
       root.unmount();
     });
     container.remove();
   });
 
-  it('keeps exactly one root sandbox iframe and does not duplicate console lines when switching to Watch Built-In Sandbox', async () => {
+  it('keeps exactly one root sandbox iframe on /sandbox.html and does not duplicate console lines when switching to Watch Built-In Sandbox', async () => {
     await act(async () => {
       root.render(<App />);
     });
@@ -45,11 +46,34 @@ describe('App sandbox console output stability across Mobile Preview switches', 
     expect(iframes).toHaveLength(1);
     const iframe = iframes[0] as HTMLIFrameElement;
     expect(iframe.getAttribute('sandbox')).toBe('allow-scripts');
+    expect(iframe.getAttribute('src')).toBe('/sandbox.html');
+    expect(iframe.hasAttribute('srcDoc') || iframe.hasAttribute('srcdoc')).toBe(false);
 
-    const srcDoc = iframe.getAttribute('srcDoc') ?? iframe.getAttribute('srcdoc') ?? '';
-    const runIdMatch = srcDoc.match(/var RUN_ID = "([^"]+)"/);
-    expect(runIdMatch).not.toBeNull();
-    const runId = runIdMatch![1];
+    const postMessageSpy = vi.spyOn(iframe.contentWindow!, 'postMessage');
+
+    // Trigger handshake from sandbox iframe -> host replies with bugsight-host payload
+    await act(async () => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          origin: 'null',
+          source: iframe.contentWindow,
+          data: {
+            source: 'bugsight-sandbox',
+            kind: 'ready',
+          },
+        }),
+      );
+    });
+
+    expect(postMessageSpy).toHaveBeenCalledTimes(1);
+    const dispatchedPayload = postMessageSpy.mock.calls[0][0] as {
+      source: string;
+      runId: string;
+      code: string;
+    };
+    expect(dispatchedPayload.source).toBe('bugsight-host');
+    const runId = dispatchedPayload.runId;
+    expect(runId).toBeTruthy();
 
     await act(async () => {
       // Spoofed origin or source must be ignored

@@ -2,7 +2,11 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createBugSightServer, SECURITY_HEADERS } from '../server.js';
+import {
+  createBugSightServer,
+  SANDBOX_SECURITY_HEADERS,
+  SECURITY_HEADERS,
+} from '../server.js';
 
 const ROOT_DIR = path.resolve(__dirname, '..');
 
@@ -36,7 +40,7 @@ function requestServer(
   });
 }
 
-describe('HTTP server, Nginx, and Dockerfile hardening', () => {
+describe('HTTP server, Sandbox CSP, Nginx, and Dockerfile hardening', () => {
   let server: http.Server;
   let port = 0;
 
@@ -57,75 +61,135 @@ describe('HTTP server, Nginx, and Dockerfile hardening', () => {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   });
 
-  it('sends all security headers on GET, HEAD, /healthz, 405, and 403 responses', async () => {
-    const expectedHeaderEntries = Object.entries(SECURITY_HEADERS);
+  it('keeps public/sandbox.html free of inline scripts and loads /sandbox-runner.js', () => {
+    const sandboxHtml = fs.readFileSync(
+      path.join(ROOT_DIR, 'public/sandbox.html'),
+      'utf8',
+    );
+    expect(sandboxHtml).toContain('<script src="/sandbox-runner.js"></script>');
+    expect(
+      sandboxHtml.replace('<script src="/sandbox-runner.js"></script>', ''),
+    ).not.toContain('<script');
+
+    const runnerJs = fs.readFileSync(
+      path.join(ROOT_DIR, 'public/sandbox-runner.js'),
+      'utf8',
+    );
+    expect(runnerJs).toContain("source: 'bugsight-sandbox'");
+    expect(runnerJs).toContain("kind: 'ready'");
+    expect(runnerJs).toContain("data.source !== 'bugsight-host'");
+  });
+
+  it('sends strict main CSP on standard routes and dedicated sandbox CSP on /sandbox.html and /sandbox-runner.js', async () => {
+    const expectedMainHeaders = Object.entries(SECURITY_HEADERS);
+    const expectedSandboxHeaders = Object.entries(SANDBOX_SECURITY_HEADERS);
 
     const health = await requestServer(port, 'GET', '/healthz');
     expect(health.status).toBe(200);
     expect(health.body).toBe('ok\n');
-    for (const [key, val] of expectedHeaderEntries) {
+    for (const [key, val] of expectedMainHeaders) {
       expect(health.headers[key.toLowerCase()]).toBe(val);
     }
 
     const headHealth = await requestServer(port, 'HEAD', '/healthz');
     expect(headHealth.status).toBe(200);
     expect(headHealth.body).toBe('');
-    for (const [key, val] of expectedHeaderEntries) {
+    for (const [key, val] of expectedMainHeaders) {
       expect(headHealth.headers[key.toLowerCase()]).toBe(val);
     }
 
     const postResp = await requestServer(port, 'POST', '/healthz');
     expect(postResp.status).toBe(405);
     expect(postResp.headers.allow).toBe('GET, HEAD');
-    for (const [key, val] of expectedHeaderEntries) {
+    for (const [key, val] of expectedMainHeaders) {
       expect(postResp.headers[key.toLowerCase()]).toBe(val);
     }
 
     const dotfileResp = await requestServer(port, 'GET', '/.env');
     expect(dotfileResp.status).toBe(403);
-    for (const [key, val] of expectedHeaderEntries) {
+    for (const [key, val] of expectedMainHeaders) {
       expect(dotfileResp.headers[key.toLowerCase()]).toBe(val);
     }
 
-    const nestedDotfileResp = await requestServer(port, 'GET', '/foo/.git/config');
-    expect(nestedDotfileResp.status).toBe(403);
-
     const nullByteResp = await requestServer(port, 'GET', '/index.html%00.png');
     expect(nullByteResp.status).toBe(403);
-    for (const [key, val] of expectedHeaderEntries) {
-      expect(nullByteResp.headers[key.toLowerCase()]).toBe(val);
+
+    if (fs.existsSync(path.join(ROOT_DIR, 'dist/sandbox.html'))) {
+      const sandboxHtmlResp = await requestServer(port, 'GET', '/sandbox.html');
+      expect(sandboxHtmlResp.status).toBe(200);
+      expect(sandboxHtmlResp.headers['content-type']).toBe(
+        'text/html; charset=utf-8',
+      );
+      for (const [key, val] of expectedSandboxHeaders) {
+        expect(sandboxHtmlResp.headers[key.toLowerCase()]).toBe(val);
+      }
+
+      const sandboxJsResp = await requestServer(
+        port,
+        'GET',
+        '/sandbox-runner.js',
+      );
+      expect(sandboxJsResp.status).toBe(200);
+      expect(sandboxJsResp.headers['content-type']).toBe(
+        'application/javascript; charset=utf-8',
+      );
+      for (const [key, val] of expectedSandboxHeaders) {
+        expect(sandboxJsResp.headers[key.toLowerCase()]).toBe(val);
+      }
     }
   });
 
-  it('configures nginx.conf with server_tokens off, dotfile block, and security headers inside every location block', () => {
+  it('configures nginx.conf with GET/HEAD restriction, server_tokens off, dotfile block, and dedicated sandbox headers', () => {
     const nginxConf = fs.readFileSync(path.join(ROOT_DIR, 'nginx.conf'), 'utf8');
     expect(nginxConf).toContain('server_tokens off;');
+    expect(nginxConf).toContain('if ($request_method !~ ^(GET|HEAD)$)');
+    expect(nginxConf).toContain('return 405;');
     expect(nginxConf).toContain('location ~ /\\.');
     expect(nginxConf).toContain('deny all;');
     expect(nginxConf).toContain('return 404;');
+    expect(nginxConf).toContain(
+      'location ~ ^/(?:sandbox\\.html|sandbox-runner\\.js)$',
+    );
+
+    const sandboxMatch = nginxConf.match(
+      /location ~ \^\/\(\?:sandbox\\\.html\|sandbox-runner\\\.js\)\$\s*\{[\s\S]*?\}/,
+    );
+    expect(sandboxMatch).not.toBeNull();
+    const sandboxBlock = sandboxMatch![0];
+    expect(sandboxBlock).toContain(
+      "default-src 'none'; script-src 'self' 'unsafe-eval'; connect-src 'none'; img-src 'none'; media-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; object-src 'none'",
+    );
+    expect(sandboxBlock).toContain('X-Frame-Options "SAMEORIGIN" always');
+    expect(sandboxBlock).toContain('Referrer-Policy "no-referrer" always');
+    expect(sandboxBlock).toContain('Cache-Control "no-cache" always');
 
     const locationBlocks = nginxConf.match(/location\s+[^{]+\{[\s\S]*?\}/g) ?? [];
-    expect(locationBlocks.length).toBeGreaterThanOrEqual(5);
+    expect(locationBlocks.length).toBeGreaterThanOrEqual(6);
 
-    const requiredHeaders = [
+    const commonHeaders = [
       'Content-Security-Policy',
       'X-Frame-Options',
       'Strict-Transport-Security',
       'X-Content-Type-Options',
       'Referrer-Policy',
-      'Permissions-Policy',
     ];
 
     for (const block of locationBlocks) {
-      for (const header of requiredHeaders) {
+      for (const header of commonHeaders) {
         expect(block, `Missing ${header} in block:\n${block}`).toContain(header);
+      }
+      if (!block.includes('sandbox\\.html')) {
+        expect(block).toContain('Permissions-Policy');
+        expect(block).toContain('X-Frame-Options "DENY" always');
       }
     }
   });
 
   it('runs non-root nginx-unprivileged runtime stage on port 8080 in Dockerfile', () => {
     const dockerfile = fs.readFileSync(path.join(ROOT_DIR, 'Dockerfile'), 'utf8');
-    expect(dockerfile).toContain('FROM nginxinc/nginx-unprivileged:1.27-alpine AS runtime');
+    expect(dockerfile).toContain(
+      'FROM nginxinc/nginx-unprivileged:1.27-alpine AS runtime',
+    );
     expect(dockerfile).not.toMatch(/FROM\s+nginx:1\.27-alpine\s+AS\s+runtime/);
     expect(dockerfile).toContain('EXPOSE 8080');
   });

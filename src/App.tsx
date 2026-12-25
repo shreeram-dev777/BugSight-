@@ -309,13 +309,14 @@ export function App() {
         onDismiss={pipeline.dismissToast}
       />
 
-      {/* Keep sandbox iframe mounted once at root so mode/tab switches never re-run srcDoc */}
-      {sandbox.srcDoc && (
+      {/* Keep sandbox iframe mounted once at root so mode/tab switches never re-run /sandbox.html */}
+      {sandbox.activeRunKey && (
         <iframe
+          key={sandbox.activeRunKey}
           ref={sandbox.iframeRef}
           title="BugSight JS Sandbox"
           sandbox="allow-scripts"
-          srcDoc={sandbox.srcDoc}
+          src="/sandbox.html"
           className="hidden"
         />
       )}

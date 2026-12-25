@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SANDBOX_PRESETS, buildSandboxSrcDoc } from '../data/sandboxPresets';
+import { SANDBOX_PRESETS } from '../data/sandboxPresets';
 import { tokenizeCode } from './syntaxHighlight';
 
 describe('tokenizeCode', () => {
@@ -24,18 +24,15 @@ describe('tokenizeCode', () => {
   });
 });
 
-describe('sandboxPresets & buildSandboxSrcDoc', () => {
-  it('provides the 3 quick-load buggy presets', () => {
+describe('sandboxPresets', () => {
+  it('provides the 3 quick-load buggy presets with runnable code', () => {
     expect(SANDBOX_PRESETS.map((p) => p.label)).toEqual([
       'Undefined Property Crash',
       'Off-by-One Loop Bug',
       'Async JSON Parse Error',
     ]);
-  });
-
-  it('escapes closing script tags safely in generated srcDoc', () => {
-    const html = buildSandboxSrcDoc('const s = "</script><script>alert(1)</script>";', 'run-1');
-    expect(html).not.toContain('</script><script>alert(1)');
-    expect(html).toContain('\\u003c/script>');
+    for (const preset of SANDBOX_PRESETS) {
+      expect(preset.code.trim().length).toBeGreaterThan(20);
+    }
   });
 });

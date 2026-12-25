@@ -24,6 +24,18 @@ const CSP_POLICY = [
   "object-src 'none'",
 ].join('; ');
 
+const SANDBOX_CSP_POLICY = [
+  "default-src 'none'",
+  "script-src 'self' 'unsafe-eval'",
+  "connect-src 'none'",
+  "img-src 'none'",
+  "media-src 'none'",
+  "frame-ancestors 'self'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "object-src 'none'",
+].join('; ');
+
 export const SECURITY_HEADERS = {
   'Content-Security-Policy': CSP_POLICY,
   'X-Frame-Options': 'DENY',
@@ -32,6 +44,15 @@ export const SECURITY_HEADERS = {
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Permissions-Policy':
     'camera=(), microphone=(), geolocation=(), payment=(), display-capture=(self)',
+};
+
+export const SANDBOX_SECURITY_HEADERS = {
+  'Content-Security-Policy': SANDBOX_CSP_POLICY,
+  'X-Frame-Options': 'SAMEORIGIN',
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+  'Cache-Control': 'no-cache',
 };
 
 const MIME_TYPES = {
@@ -50,22 +71,34 @@ const MIME_TYPES = {
   '.xml': 'application/xml; charset=utf-8',
 };
 
-function sendTextResponse(res, statusCode, body, extraHeaders = {}) {
+function sendTextResponse(
+  res,
+  statusCode,
+  body,
+  extraHeaders = {},
+  baseHeaders = SECURITY_HEADERS,
+) {
   res.writeHead(statusCode, {
-    ...SECURITY_HEADERS,
+    ...baseHeaders,
     'Content-Type': 'text/plain; charset=utf-8',
     ...extraHeaders,
   });
   res.end(body);
 }
 
-function sendFile(res, method, filePath, cacheControl) {
+function sendFile(
+  res,
+  method,
+  filePath,
+  cacheControl,
+  baseHeaders = SECURITY_HEADERS,
+) {
   const ext = path.extname(filePath).toLowerCase();
   const contentType = MIME_TYPES[ext] || 'application/octet-stream';
   const headers = {
-    ...SECURITY_HEADERS,
-    'Content-Type': contentType,
+    ...baseHeaders,
     'Cache-Control': cacheControl,
+    'Content-Type': contentType,
   };
 
   if (method === 'HEAD') {
@@ -83,7 +116,7 @@ function sendFile(res, method, filePath, cacheControl) {
   });
   stream.on('error', () => {
     if (!res.headersSent) {
-      sendTextResponse(res, 500, 'Internal Server Error\n');
+      sendTextResponse(res, 500, 'Internal Server Error\n', {}, baseHeaders);
     } else {
       res.destroy();
     }
@@ -132,6 +165,12 @@ export function createBugSightServer() {
       return;
     }
 
+    const isSandboxRoute =
+      decodedPath === '/sandbox.html' || decodedPath === '/sandbox-runner.js';
+    const baseHeaders = isSandboxRoute
+      ? SANDBOX_SECURITY_HEADERS
+      : SECURITY_HEADERS;
+
     const relativePath = decodedPath.replace(/^\/+/, '');
     const candidate = path.resolve(DIST_DIR, relativePath || 'index.html');
 
@@ -153,13 +192,29 @@ export function createBugSightServer() {
         res,
         method,
         candidate,
-        isAsset ? 'public, max-age=31536000, immutable' : 'no-cache',
+        isSandboxRoute
+          ? 'no-cache'
+          : isAsset
+            ? 'public, max-age=31536000, immutable'
+            : 'no-cache',
+        baseHeaders,
+      );
+      return;
+    }
+
+    if (isSandboxRoute) {
+      sendTextResponse(
+        res,
+        404,
+        method === 'HEAD' ? undefined : 'Not Found\n',
+        {},
+        baseHeaders,
       );
       return;
     }
 
     if (fs.existsSync(INDEX_HTML)) {
-      sendFile(res, method, INDEX_HTML, 'no-cache');
+      sendFile(res, method, INDEX_HTML, 'no-cache', SECURITY_HEADERS);
       return;
     }
 

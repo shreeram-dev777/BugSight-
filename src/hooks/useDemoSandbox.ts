@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { SANDBOX_PRESETS, buildSandboxSrcDoc } from '../data/sandboxPresets';
+import { SANDBOX_PRESETS } from '../data/sandboxPresets';
 import {
   validateSandboxFixCode,
   type FixValidationResult,
@@ -9,6 +9,9 @@ import type { LogCategory, SandboxConsoleItem } from '../types/bugsight';
 export const SANDBOX_TIMEOUT_MS = 5000;
 export const MAX_CONSOLE_ITEMS = 100;
 export const MAX_CONSOLE_MESSAGE_CHARS = 2000;
+
+const UNSAFE_UNICODE_REGEX =
+  /[\u202A-\u202E\u2066-\u2069\u200E\u200F\u200B-\u200D\uFEFF]/g;
 
 function createRunId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -21,12 +24,13 @@ export function truncateSandboxMessage(
   value: string,
   maxChars: number = MAX_CONSOLE_MESSAGE_CHARS,
 ): string {
-  if (value.length <= maxChars) return value;
+  const sanitized = value.replace(UNSAFE_UNICODE_REGEX, '');
+  if (sanitized.length <= maxChars) return sanitized;
   const suffix = '… [truncated]';
   if (maxChars <= suffix.length) {
-    return value.slice(0, maxChars);
+    return sanitized.slice(0, maxChars);
   }
-  return `${value.slice(0, maxChars - suffix.length)}${suffix}`;
+  return `${sanitized.slice(0, maxChars - suffix.length)}${suffix}`;
 }
 
 export interface UseDemoSandboxOptions {
@@ -51,12 +55,13 @@ export function useDemoSandbox({
   );
   const [autoAnalyzeErrors, setAutoAnalyzeErrors] = useState(true);
   const [output, setOutput] = useState<SandboxConsoleItem[]>([]);
-  const [srcDoc, setSrcDoc] = useState('');
+  const [activeRunKey, setActiveRunKey] = useState('');
   const [verifiedFixed, setVerifiedFixed] = useState(false);
   const [isRunning, setIsRunning] = useState(false);
 
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const activeRunIdRef = useRef('');
+  const dispatchedRunIdRef = useRef('');
   const watchdogTimerRef = useRef<number | null>(null);
   const pendingVerifyRef = useRef<{ runId: string; alertId: string } | null>(
     null,
@@ -85,24 +90,30 @@ export function useDemoSandbox({
   }, [onSandboxError, onLog, onFixVerified]);
 
   const setCode = useCallback((nextCode: string) => {
+    codeRef.current = nextCode;
     setCodeState(nextCode);
     setActivePresetId(null);
     setVerifiedFixed(false);
   }, []);
 
-  const selectPreset = useCallback((presetId: string) => {
-    const preset = SANDBOX_PRESETS.find((item) => item.id === presetId);
-    if (!preset) return;
-    clearWatchdog();
-    activeRunIdRef.current = '';
-    pendingVerifyRef.current = null;
-    setIsRunning(false);
-    setSrcDoc('');
-    setCodeState(preset.code);
-    setActivePresetId(preset.id);
-    setVerifiedFixed(false);
-    setOutput([]);
-  }, [clearWatchdog]);
+  const selectPreset = useCallback(
+    (presetId: string) => {
+      const preset = SANDBOX_PRESETS.find((item) => item.id === presetId);
+      if (!preset) return;
+      clearWatchdog();
+      activeRunIdRef.current = '';
+      dispatchedRunIdRef.current = '';
+      pendingVerifyRef.current = null;
+      codeRef.current = preset.code;
+      setIsRunning(false);
+      setActiveRunKey('');
+      setCodeState(preset.code);
+      setActivePresetId(preset.id);
+      setVerifiedFixed(false);
+      setOutput([]);
+    },
+    [clearWatchdog],
+  );
 
   const runCode = useCallback(
     (overrideCode?: string, verifyingAlertId?: string) => {
@@ -121,6 +132,7 @@ export function useDemoSandbox({
       clearWatchdog();
       const runId = createRunId();
       activeRunIdRef.current = runId;
+      dispatchedRunIdRef.current = '';
       codeRef.current = targetCode;
 
       if (verifyingAlertId) {
@@ -143,7 +155,7 @@ export function useDemoSandbox({
             ? 'Auto-analyze enabled'
             : 'Auto-analyze paused',
       );
-      setSrcDoc(buildSandboxSrcDoc(targetCode, runId));
+      setActiveRunKey(runId);
 
       watchdogTimerRef.current = window.setTimeout(() => {
         watchdogTimerRef.current = null;
@@ -152,7 +164,8 @@ export function useDemoSandbox({
         }
 
         activeRunIdRef.current = '';
-        setSrcDoc('');
+        dispatchedRunIdRef.current = '';
+        setActiveRunKey('');
         setIsRunning(false);
 
         const timeoutMessage =
@@ -214,9 +227,29 @@ export function useDemoSandbox({
         event.source !== expectedSource ||
         !data ||
         typeof data !== 'object' ||
-        data.source !== 'bugsight-sandbox' ||
-        data.runId !== activeRunIdRef.current
+        data.source !== 'bugsight-sandbox'
       ) {
+        return;
+      }
+
+      if (data.kind === 'ready') {
+        const currentRunId = activeRunIdRef.current;
+        if (!currentRunId || dispatchedRunIdRef.current === currentRunId) {
+          return;
+        }
+        dispatchedRunIdRef.current = currentRunId;
+        expectedSource.postMessage(
+          {
+            source: 'bugsight-host',
+            runId: currentRunId,
+            code: codeRef.current,
+          },
+          '*',
+        );
+        return;
+      }
+
+      if (data.runId !== activeRunIdRef.current) {
         return;
       }
 
@@ -315,7 +348,7 @@ export function useDemoSandbox({
     autoAnalyzeErrors,
     setAutoAnalyzeErrors,
     output,
-    srcDoc,
+    activeRunKey,
     verifiedFixed,
     isRunning,
     hasRuntimeError,

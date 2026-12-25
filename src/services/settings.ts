@@ -6,7 +6,7 @@ export const INTRO_COLLAPSED_STORAGE_KEY = 'bugsight_intro_collapsed';
 
 export function readEnvGeminiKey(): string | undefined {
   try {
-    if (!import.meta.env?.DEV) return undefined;
+    if (!import.meta.env.DEV) return undefined;
     return import.meta.env?.VITE_GEMINI_API_KEY;
   } catch {
     return undefined;

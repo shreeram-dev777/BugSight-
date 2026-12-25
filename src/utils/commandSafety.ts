@@ -55,6 +55,32 @@ const HIGH_RISK_RULES: RiskRule[] = [
     pattern: /[\r\n]/,
     reason: 'Embedded newlines inside command',
   },
+  {
+    pattern: /(?:^|[;&|(\s])(?:Invoke-Expression|iex)(?:\s|\(|$)/i,
+    reason: 'PowerShell dynamic execution (Invoke-Expression / iex)',
+  },
+  {
+    pattern:
+      /\bRemove-Item\b[^\r\n]*(?:-Recurse[^\r\n]*-Force|-Force[^\r\n]*-Recurse)\b/i,
+    reason: 'PowerShell recursive forced deletion (Remove-Item -Recurse -Force)',
+  },
+  {
+    pattern:
+      /\b(?:powershell|pwsh)(?:\.exe)?\b[^\r\n]*\s-(?:EncodedCommand|enc)\b|\s-(?:EncodedCommand|enc)(?:\s|$)/i,
+    reason: 'PowerShell encoded command (-EncodedCommand / -enc)',
+  },
+  {
+    pattern: /<\(\s*(?:curl|wget)\b/i,
+    reason: 'Process substitution executing remote download (<(curl/wget ...))',
+  },
+  {
+    pattern: /\bchmod\b[^\r\n]*(?:[ugoa]*\+s\b|\b[2467][0-7]{3}\b)/i,
+    reason: 'Setuid/setgid permission modification (chmod +s)',
+  },
+  {
+    pattern: />>?\s*\/dev\/sd[a-z0-9]*/i,
+    reason: 'Raw block device redirection (> /dev/sd*)',
+  },
 ];
 
 export function stripTrailingNewlines(command: string): string {
