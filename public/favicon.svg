@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <rect width="32" height="32" rx="7" fill="#0B0F14" />
+  <rect x="0.75" y="0.75" width="30.5" height="30.5" rx="6.25" stroke="#1E293B" stroke-width="1.2" />
+  <g transform="translate(4 4)">
+    <path
+      d="M3 8V5.5C3 4.11929 4.11929 3 5.5 3H8M16 3H18.5C19.8807 3 21 4.11929 21 5.5V8M21 16V18.5C21 19.8807 19.8807 21 18.5 21H16M8 21H5.5C4.11929 21 3 19.8807 3 18.5V16"
+      stroke="#34D399"
+      stroke-width="2"
+      stroke-linecap="round"
+    />
+    <path
+      d="M6.2 12C7.9 9.2 9.85 7.9 12 7.9C14.15 7.9 16.1 9.2 17.8 12C16.1 14.8 14.15 16.1 12 16.1C9.85 16.1 7.9 14.8 6.2 12Z"
+      stroke="#E2E8F0"
+      stroke-width="1.75"
+      stroke-linejoin="round"
+    />
+    <circle cx="12" cy="12" r="2.4" fill="#34D399" />
+  </g>
+</svg>

@@ -68,4 +68,65 @@ describe('SEO & crawler metadata', () => {
     );
     expect(sitemap).toContain('<loc>https://bugsight-ai.cloud.run/</loc>');
   });
+
+  it('includes Google-Search-compliant favicon assets, head links, site name, and server/nginx MIME rules', () => {
+    const html = fs.readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8');
+    expect(html).toContain('<meta name="application-name" content="BugSight" />');
+    expect(html).toContain('<meta property="og:site_name" content="BugSight" />');
+    expect(html).toContain(
+      '<link rel="icon" href="/favicon.ico" sizes="48x48 32x32" type="image/x-icon" />',
+    );
+    expect(html).toContain(
+      '<link rel="icon" href="/favicon.svg" type="image/svg+xml" />',
+    );
+    expect(html).toContain(
+      '<link rel="icon" href="/favicon-48x48.png" sizes="48x48" type="image/png" />',
+    );
+    expect(html).toContain(
+      '<link rel="icon" href="/favicon-96x96.png" sizes="96x96" type="image/png" />',
+    );
+    expect(html).toContain(
+      '<link rel="icon" href="/favicon-192x192.png" sizes="192x192" type="image/png" />',
+    );
+    expect(html).toContain('href="/apple-touch-icon.png"');
+    expect(html).toContain('rel="apple-touch-icon"');
+
+    const svg = fs.readFileSync(path.join(ROOT_DIR, 'public/favicon.svg'), 'utf8');
+    expect(svg).toContain('#0B0F14');
+    expect(svg).toContain('#34D399');
+
+    // Verify PNG IHDR dimensions (width & height at bytes 16..24)
+    const pngDim = (file: string): [number, number] => {
+      const buf = fs.readFileSync(path.join(ROOT_DIR, 'public', file));
+      expect(buf.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))).toBe(true);
+      return [buf.readUInt32BE(16), buf.readUInt32BE(20)];
+    };
+    expect(pngDim('favicon-48x48.png')).toEqual([48, 48]);
+    expect(pngDim('favicon-96x96.png')).toEqual([96, 96]);
+    expect(pngDim('favicon-192x192.png')).toEqual([192, 192]);
+    expect(pngDim('apple-touch-icon.png')).toEqual([180, 180]);
+
+    // Verify ICO header has 48x48 and 32x32 entries
+    const ico = fs.readFileSync(path.join(ROOT_DIR, 'public/favicon.ico'));
+    expect(ico.readUInt16LE(0)).toBe(0);
+    expect(ico.readUInt16LE(2)).toBe(1);
+    const count = ico.readUInt16LE(4);
+    const dims = Array.from({ length: count }, (_, idx) => [
+      ico.readUInt8(6 + idx * 16),
+      ico.readUInt8(7 + idx * 16),
+    ]);
+    expect(dims).toEqual([
+      [48, 48],
+      [32, 32],
+    ]);
+
+    const serverJs = fs.readFileSync(path.join(ROOT_DIR, 'server.js'), 'utf8');
+    expect(serverJs).toContain("'.ico': 'image/x-icon'");
+    expect(serverJs).toContain("'.png': 'image/png'");
+    expect(serverJs).toContain("'.svg': 'image/svg+xml'");
+
+    const nginxConf = fs.readFileSync(path.join(ROOT_DIR, 'nginx.conf'), 'utf8');
+    expect(nginxConf).toContain('favicon');
+    expect(nginxConf).toContain('try_files $uri =404');
+  });
 });
