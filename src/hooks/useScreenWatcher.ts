@@ -79,40 +79,61 @@ export function useScreenWatcher({
     isAnalyzing,
   ]);
 
-  const stopWatching = useCallback((reason?: string) => {
-    if (intervalRef.current !== null) {
-      window.clearInterval(intervalRef.current);
-      intervalRef.current = null;
-    }
-
-    if (streamRef.current) {
-      for (const track of streamRef.current.getTracks()) {
-        track.onended = null;
-        track.stop();
+  const releaseOffscreenCanvases = useCallback(() => {
+    const clearCanvas = (canvas: HTMLCanvasElement | null) => {
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
       }
-      streamRef.current = null;
-    }
+      canvas.width = 0;
+      canvas.height = 0;
+    };
 
-    if (videoRef.current) {
-      videoRef.current.srcObject = null;
-    }
-
-    const wasWatching = isWatchingRef.current;
-    isWatchingRef.current = false;
+    clearCanvas(diffCanvasRef.current);
+    diffCanvasRef.current = null;
+    clearCanvas(captureCanvasRef.current);
+    captureCanvasRef.current = null;
     previousPixelsRef.current = null;
-    setIsWatching(false);
-    setChangePercent(0);
-    setSourceResolution(null);
-    callbacksRef.current.onWatchingChange(false);
-
-    if (wasWatching) {
-      callbacksRef.current.onLog(
-        'capture',
-        'Stopped screen watching',
-        reason ?? 'Stream tracks released',
-      );
-    }
   }, []);
+
+  const stopWatching = useCallback(
+    (reason?: string) => {
+      if (intervalRef.current !== null) {
+        window.clearInterval(intervalRef.current);
+        intervalRef.current = null;
+      }
+
+      if (streamRef.current) {
+        for (const track of streamRef.current.getTracks()) {
+          track.onended = null;
+          track.stop();
+        }
+        streamRef.current = null;
+      }
+
+      if (videoRef.current) {
+        videoRef.current.srcObject = null;
+      }
+
+      const wasWatching = isWatchingRef.current;
+      isWatchingRef.current = false;
+      releaseOffscreenCanvases();
+      setIsWatching(false);
+      setChangePercent(0);
+      setSourceResolution(null);
+      callbacksRef.current.onWatchingChange(false);
+
+      if (wasWatching) {
+        callbacksRef.current.onLog(
+          'capture',
+          'Stopped screen watching',
+          reason ?? 'Stream tracks released',
+        );
+      }
+    },
+    [releaseOffscreenCanvases],
+  );
 
   const sampleFrame = useCallback(() => {
     if (!isWatchingRef.current) return;
@@ -256,14 +277,18 @@ export function useScreenWatcher({
     return () => {
       if (intervalRef.current !== null) {
         window.clearInterval(intervalRef.current);
+        intervalRef.current = null;
       }
       if (streamRef.current) {
         for (const track of streamRef.current.getTracks()) {
+          track.onended = null;
           track.stop();
         }
+        streamRef.current = null;
       }
+      releaseOffscreenCanvases();
     };
-  }, []);
+  }, [releaseOffscreenCanvases]);
 
   return {
     isDisplayMediaSupported,

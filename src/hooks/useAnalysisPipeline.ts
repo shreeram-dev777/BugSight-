@@ -7,10 +7,12 @@ import {
   classifyGeminiError,
   isNewBugError,
   pushRecentError,
+  sanitizeDisplayText,
 } from '../services/geminiVision';
 import { resolveGeminiApiKey } from '../services/settings';
 import { speakAlert, stopSpeaking } from '../services/voiceAlert';
 import { copyTextToClipboard } from '../utils/clipboard';
+import { analyzeCommandRisk } from '../utils/commandSafety';
 import {
   INVALID_FIX_WARNING,
   validateSandboxFixCode,
@@ -29,6 +31,8 @@ import type {
   RecentErrorContext,
   ToastMessage,
 } from '../types/bugsight';
+
+export const MAX_ALERT_PREVIEWS = 5;
 
 function createId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -55,6 +59,7 @@ export function useAnalysisPipeline({ isMuted }: UseAnalysisPipelineOptions) {
     height: number;
     sizeKb: number;
     source: AnalysisSource;
+    previewUrl?: string;
   } | null>(null);
 
   const isScreenWatchingRef = useRef(false);
@@ -197,6 +202,9 @@ export function useAnalysisPipeline({ isMuted }: UseAnalysisPipelineOptions) {
       isScreenWatchingRef.current = active;
       if (!active) {
         isAnalyzingRef.current = false;
+        setLastPayloadMeta((prev) =>
+          prev && prev.previewUrl ? { ...prev, previewUrl: undefined } : prev,
+        );
         if (!isSandboxWatchingRef.current) {
           clearCooldownTimer();
           lastAnalysisAtRef.current = 0;
@@ -336,7 +344,11 @@ export function useAnalysisPipeline({ isMuted }: UseAnalysisPipelineOptions) {
         meta,
       };
 
-      const nextAlerts = [newAlert, ...alertsRef.current].slice(0, 50);
+      const nextAlerts = [newAlert, ...alertsRef.current]
+        .slice(0, 50)
+        .map((item, index) =>
+          index < MAX_ALERT_PREVIEWS ? item : { ...item, previewUrl: undefined },
+        );
       alertsRef.current = nextAlerts;
       setAlerts(nextAlerts);
 
@@ -410,6 +422,7 @@ export function useAnalysisPipeline({ isMuted }: UseAnalysisPipelineOptions) {
         height: frame.height,
         sizeKb: frame.sizeKb,
         source,
+        previewUrl: frame.imageDataUrl,
       });
 
       const detailParts = [
@@ -444,6 +457,9 @@ export function useAnalysisPipeline({ isMuted }: UseAnalysisPipelineOptions) {
           !isSandboxWatchingRef.current
         ) {
           isAnalyzingRef.current = false;
+          setLastPayloadMeta((prev) =>
+            prev && prev.previewUrl ? { ...prev, previewUrl: undefined } : prev,
+          );
           setStatus('idle');
           return;
         }
@@ -572,18 +588,28 @@ export function useAnalysisPipeline({ isMuted }: UseAnalysisPipelineOptions) {
   const copyTerminalCommand = useCallback(
     async (alert: BugAlert) => {
       if (!alert.terminal_command) return false;
-      const copied = await copyTextToClipboard(alert.terminal_command);
+      const commandToCopy = sanitizeDisplayText(alert.terminal_command).replace(
+        /[\r\n]+$/g,
+        '',
+      );
+      if (!commandToCopy) return false;
+      const risk = analyzeCommandRisk(commandToCopy);
+      const copied = await copyTextToClipboard(commandToCopy);
       if (copied) {
         const nextAlerts = alertsRef.current.map((item) =>
           item.id === alert.id ? { ...item, approvedCommand: true } : item,
         );
         alertsRef.current = nextAlerts;
         setAlerts(nextAlerts);
-        showToast('Copied!', alert.terminal_command, 'success');
+        showToast('Copied!', commandToCopy, 'success');
         appendLog(
           'system',
-          'Approved & copied terminal fix command',
-          alert.terminal_command,
+          risk.isRisky
+            ? 'Approved & copied flagged terminal fix command'
+            : 'Approved & copied terminal fix command',
+          risk.isRisky
+            ? `${commandToCopy} · Risk notice acknowledged (${risk.reasons.join(', ')})`
+            : commandToCopy,
         );
         return true;
       }
@@ -597,6 +623,25 @@ export function useAnalysisPipeline({ isMuted }: UseAnalysisPipelineOptions) {
     },
     [appendLog, showToast],
   );
+
+  const clearAlertPreviews = useCallback(() => {
+    const nextAlerts = alertsRef.current.map((item) =>
+      item.previewUrl ? { ...item, previewUrl: undefined } : item,
+    );
+    alertsRef.current = nextAlerts;
+    setAlerts(nextAlerts);
+    setLastPayloadMeta((prev) =>
+      prev && prev.previewUrl ? { ...prev, previewUrl: undefined } : prev,
+    );
+    setLogs((prev) =>
+      prev.map((entry) =>
+        entry.meta?.previewUrl
+          ? { ...entry, meta: { ...entry.meta, previewUrl: undefined } }
+          : entry,
+      ),
+    );
+    appendLog('system', 'Cleared screen frame previews');
+  }, [appendLog]);
 
   const reportInvalidFixFormat = useCallback(
     (alertId: string, validation: FixValidationResult) => {
@@ -722,6 +767,7 @@ export function useAnalysisPipeline({ isMuted }: UseAnalysisPipelineOptions) {
     markFixVerified,
     dismissAlert,
     clearAlerts,
+    clearAlertPreviews,
     emitVoiceAlert,
     getLastAnalysisAt,
     getActiveCooldownMs,

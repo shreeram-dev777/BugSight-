@@ -1,8 +1,11 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clearGeminiApiKey,
+  GEMINI_API_KEY_STORAGE_KEY,
   getStoredVoiceMuted,
+  isGeminiApiKeyRemembered,
   maskApiKey,
+  readEnvGeminiKey,
   resolveGeminiApiKey,
   saveGeminiApiKey,
   setStoredVoiceMuted,
@@ -10,11 +13,38 @@ import {
 
 describe('settings service', () => {
   beforeEach(() => {
+    window.sessionStorage.clear();
     window.localStorage.clear();
   });
 
-  it('prefers localStorage API key over VITE_GEMINI_API_KEY env fallback', () => {
-    saveGeminiApiKey('local-key-123456');
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('defaults to sessionStorage so API key does not persist to localStorage unless opted in', () => {
+    saveGeminiApiKey('session-key-123456');
+    expect(window.sessionStorage.getItem(GEMINI_API_KEY_STORAGE_KEY)).toBe(
+      'session-key-123456',
+    );
+    expect(window.localStorage.getItem(GEMINI_API_KEY_STORAGE_KEY)).toBeNull();
+    expect(isGeminiApiKeyRemembered()).toBe(false);
+
+    const resolved = resolveGeminiApiKey('env-key-999999');
+    expect(resolved).toEqual({
+      key: 'session-key-123456',
+      source: 'sessionStorage',
+    });
+  });
+
+  it('stores in localStorage when rememberOnDevice is true and clears sessionStorage', () => {
+    saveGeminiApiKey('session-old');
+    saveGeminiApiKey('local-key-123456', true);
+    expect(window.localStorage.getItem(GEMINI_API_KEY_STORAGE_KEY)).toBe(
+      'local-key-123456',
+    );
+    expect(window.sessionStorage.getItem(GEMINI_API_KEY_STORAGE_KEY)).toBeNull();
+    expect(isGeminiApiKeyRemembered()).toBe(true);
+
     const resolved = resolveGeminiApiKey('env-key-999999');
     expect(resolved).toEqual({
       key: 'local-key-123456',
@@ -22,7 +52,16 @@ describe('settings service', () => {
     });
   });
 
-  it('falls back to VITE_GEMINI_API_KEY when localStorage is empty', () => {
+  it('clears both sessionStorage and localStorage on clearGeminiApiKey()', () => {
+    window.sessionStorage.setItem(GEMINI_API_KEY_STORAGE_KEY, 'sess-1');
+    window.localStorage.setItem(GEMINI_API_KEY_STORAGE_KEY, 'local-1');
+
+    clearGeminiApiKey();
+
+    expect(window.sessionStorage.getItem(GEMINI_API_KEY_STORAGE_KEY)).toBeNull();
+    expect(window.localStorage.getItem(GEMINI_API_KEY_STORAGE_KEY)).toBeNull();
+    expect(isGeminiApiKeyRemembered()).toBe(false);
+
     const resolved = resolveGeminiApiKey('env-key-999999');
     expect(resolved).toEqual({
       key: 'env-key-999999',
@@ -30,21 +69,24 @@ describe('settings service', () => {
     });
   });
 
-  it('returns none when neither localStorage nor env key is present', () => {
+  it('gates readEnvGeminiKey() behind import.meta.env.DEV so production builds never expose bundled env keys', () => {
+    vi.stubEnv('DEV', false);
+    vi.stubEnv('VITE_GEMINI_API_KEY', 'prod-env-should-not-expose');
+    expect(readEnvGeminiKey()).toBeUndefined();
+    expect(resolveGeminiApiKey()).toEqual({
+      key: '',
+      source: 'none',
+    });
+
+    vi.stubEnv('DEV', true);
+    expect(readEnvGeminiKey()).toBe('prod-env-should-not-expose');
+  });
+
+  it('returns none when neither storage nor env key is present', () => {
     const resolved = resolveGeminiApiKey('');
     expect(resolved).toEqual({
       key: '',
       source: 'none',
-    });
-  });
-
-  it('clears stored key and reverts to env fallback', () => {
-    saveGeminiApiKey('local-key-123456');
-    clearGeminiApiKey();
-    const resolved = resolveGeminiApiKey('env-key-999999');
-    expect(resolved).toEqual({
-      key: 'env-key-999999',
-      source: 'env',
     });
   });
 

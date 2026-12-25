@@ -48,7 +48,10 @@ export function buildSandboxSrcDoc(userCode: string, runId: string): string {
 
   return `<!doctype html>
 <html>
-  <head><meta charset="utf-8" /></head>
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; connect-src 'none'; img-src 'none'; media-src 'none';" />
+  </head>
   <body>
     <script type="application/json" id="bugsight-user-code">${encodedCode}</script>
     <script>

@@ -147,4 +147,69 @@ describe('BugAlertsFeed component', () => {
       'Invalid fix format received from Gemini — please retry',
     );
   });
+
+  it('shows warning banner and requires second confirmation click before copying flagged commands, and renders Clear Previews', async () => {
+    const onCopyCommand = vi.fn();
+    const onClearPreviews = vi.fn();
+
+    const riskyAlert: BugAlert = {
+      ...sampleAlert,
+      id: 'alert-risky',
+      terminal_command: 'sudo rm -rf ./dist\n',
+      previewUrl: 'data:image/jpeg;base64,QUJD',
+    };
+
+    await act(async () => {
+      root.render(
+        <BugAlertsFeed
+          alerts={[riskyAlert]}
+          recentErrors={[]}
+          onCopyCode={vi.fn()}
+          onCopyCommand={onCopyCommand}
+          onApplyFix={vi.fn()}
+          onSpeakSummary={vi.fn()}
+          onDismissAlert={vi.fn()}
+          onClearAlerts={vi.fn()}
+          onClearPreviews={onClearPreviews}
+        />,
+      );
+    });
+
+    const riskyBanner = container.querySelector('[data-testid="risky-command-warning"]');
+    expect(riskyBanner).not.toBeNull();
+    expect(riskyBanner?.textContent).toContain('sudo');
+    expect(riskyBanner?.textContent).toContain('rm -rf');
+
+    const getCopyCmdBtn = () =>
+      Array.from(container.querySelectorAll('button')).find(
+        (b) =>
+          b.textContent?.includes('Approve & Copy Command') ||
+          b.textContent?.includes('I reviewed this command — Copy anyway'),
+      );
+
+    // 1st click must arm confirmation without copying
+    await act(async () => {
+      getCopyCmdBtn()?.click();
+    });
+    expect(onCopyCommand).not.toHaveBeenCalled();
+    expect(getCopyCmdBtn()?.textContent).toContain(
+      'I reviewed this command — Copy anyway',
+    );
+
+    // 2nd click confirms and invokes onCopyCommand
+    await act(async () => {
+      getCopyCmdBtn()?.click();
+    });
+    expect(onCopyCommand).toHaveBeenCalledTimes(1);
+    expect(onCopyCommand).toHaveBeenCalledWith(riskyAlert);
+
+    const clearPreviewsBtn = container.querySelector(
+      '#clear-previews-btn',
+    ) as HTMLButtonElement | null;
+    expect(clearPreviewsBtn).not.toBeNull();
+    await act(async () => {
+      clearPreviewsBtn?.click();
+    });
+    expect(onClearPreviews).toHaveBeenCalledTimes(1);
+  });
 });

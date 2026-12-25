@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { COOLDOWN_MS } from '../engine/frameDiff';
 import { saveGeminiApiKey } from '../services/settings';
 import * as geminiVision from '../services/geminiVision';
-import { useAnalysisPipeline } from './useAnalysisPipeline';
+import * as clipboard from '../utils/clipboard';
+import { MAX_ALERT_PREVIEWS, useAnalysisPipeline } from './useAnalysisPipeline';
 
 describe('useAnalysisPipeline cooldown QA behavior', () => {
   let container: HTMLDivElement;
@@ -18,6 +19,7 @@ describe('useAnalysisPipeline cooldown QA behavior', () => {
 
   beforeEach(() => {
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    window.sessionStorage.clear();
     window.localStorage.clear();
     container = document.createElement('div');
     document.body.appendChild(container);
@@ -273,5 +275,107 @@ describe('useAnalysisPipeline cooldown QA behavior', () => {
       tone: 'warning',
       text: 'Invalid fix format received from Gemini — please retry',
     });
+  });
+
+  it('retains previewUrl only for the 5 most recent alerts, clears lastPayloadMeta.previewUrl on stop, and clears all previews on clearAlertPreviews()', async () => {
+    saveGeminiApiKey('AIzaFakeKeyForTest');
+    const mockFrameAnalyze = vi.spyOn(geminiVision, 'analyzeFrameWithGemini');
+
+    await act(async () => {
+      root.render(<Harness />);
+    });
+
+    await act(async () => {
+      latestPipeline!.setScreenWatchingActive(true);
+    });
+
+    for (let i = 1; i <= MAX_ALERT_PREVIEWS + 2; i++) {
+      mockFrameAnalyze.mockResolvedValueOnce({
+        status: 'bug',
+        has_error: true,
+        error_id: `bug-${i}`,
+        error_title: `Bug Title ${i}`,
+        voice_summary: `Summary ${i}`,
+        root_cause: `Cause ${i}`,
+        fixed_code: '',
+        terminal_command: '',
+      });
+
+      await act(async () => {
+        await latestPipeline!.analyzeCapturedFrame(
+          {
+            imageDataUrl: `data:image/jpeg;base64,frame-${i}`,
+            width: 1280,
+            height: 720,
+            sizeKb: 20,
+          },
+          'screen',
+          10,
+        );
+      });
+    }
+
+    expect(latestPipeline!.alerts).toHaveLength(MAX_ALERT_PREVIEWS + 2);
+    for (let i = 0; i < MAX_ALERT_PREVIEWS; i++) {
+      expect(latestPipeline!.alerts[i].previewUrl).toBeDefined();
+    }
+    for (let i = MAX_ALERT_PREVIEWS; i < latestPipeline!.alerts.length; i++) {
+      expect(latestPipeline!.alerts[i].previewUrl).toBeUndefined();
+      expect(latestPipeline!.alerts[i].error_title).toContain('Bug Title');
+    }
+
+    expect(latestPipeline!.lastPayloadMeta?.previewUrl).toBe(
+      `data:image/jpeg;base64,frame-${MAX_ALERT_PREVIEWS + 2}`,
+    );
+
+    await act(async () => {
+      latestPipeline!.setScreenWatchingActive(false);
+    });
+
+    expect(latestPipeline!.lastPayloadMeta?.previewUrl).toBeUndefined();
+
+    await act(async () => {
+      latestPipeline!.clearAlertPreviews();
+    });
+
+    expect(latestPipeline!.alerts.every((a) => !a.previewUrl)).toBe(true);
+    expect(latestPipeline!.logs.every((entry) => !entry.meta?.previewUrl)).toBe(
+      true,
+    );
+  });
+
+  it('strips trailing newlines and unsafe Unicode characters when copyTerminalCommand runs', async () => {
+    saveGeminiApiKey('AIzaFakeKeyForTest');
+    const copySpy = vi
+      .spyOn(clipboard, 'copyTextToClipboard')
+      .mockResolvedValue(true);
+    vi.spyOn(geminiVision, 'analyzeSandboxWithGemini').mockResolvedValueOnce({
+      status: 'bug',
+      has_error: true,
+      error_id: 'missing-pkg',
+      error_title: 'Missing Dependency',
+      voice_summary: 'Install pkg.',
+      root_cause: 'Package missing.',
+      fixed_code: '',
+      terminal_command: 'npm install zod',
+    });
+
+    await act(async () => {
+      root.render(<Harness />);
+    });
+
+    await act(async () => {
+      await latestPipeline!.analyzeSandboxError('x', 'Error');
+    });
+
+    const alert = latestPipeline!.alerts[0];
+    await act(async () => {
+      await latestPipeline!.copyTerminalCommand({
+        ...alert,
+        terminal_command: 'npm install\u200B zod\r\n\n',
+      });
+    });
+
+    expect(copySpy).toHaveBeenCalledWith('npm install zod');
   });
 });

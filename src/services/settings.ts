@@ -4,31 +4,79 @@ export const GEMINI_API_KEY_STORAGE_KEY = 'bugsight_gemini_api_key';
 export const VOICE_MUTED_STORAGE_KEY = 'bugsight_voice_muted';
 export const INTRO_COLLAPSED_STORAGE_KEY = 'bugsight_intro_collapsed';
 
-function readEnvGeminiKey(): string | undefined {
+export function readEnvGeminiKey(): string | undefined {
   try {
+    if (!import.meta.env?.DEV) return undefined;
     return import.meta.env?.VITE_GEMINI_API_KEY;
   } catch {
     return undefined;
   }
 }
 
-export function getStoredGeminiApiKey(): string {
-  if (typeof window === 'undefined') return '';
+function readFromStorage(storage: Storage | undefined): string {
+  if (!storage) return '';
   try {
-    return window.localStorage.getItem(GEMINI_API_KEY_STORAGE_KEY)?.trim() ?? '';
+    return storage.getItem(GEMINI_API_KEY_STORAGE_KEY)?.trim() ?? '';
   } catch {
     return '';
   }
 }
 
-export function saveGeminiApiKey(apiKey: string): void {
-  if (typeof window === 'undefined') return;
+function removeFromStorage(storage: Storage | undefined): void {
+  if (!storage) return;
   try {
-    const trimmed = apiKey.trim();
-    if (trimmed) {
+    storage.removeItem(GEMINI_API_KEY_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function isGeminiApiKeyRemembered(): boolean {
+  if (typeof window === 'undefined') return false;
+  return Boolean(readFromStorage(window.localStorage));
+}
+
+export function getStoredGeminiApiKeySource():
+  | 'sessionStorage'
+  | 'localStorage'
+  | 'none' {
+  if (typeof window === 'undefined') return 'none';
+  if (readFromStorage(window.sessionStorage)) {
+    return 'sessionStorage';
+  }
+  if (readFromStorage(window.localStorage)) {
+    return 'localStorage';
+  }
+  return 'none';
+}
+
+export function getStoredGeminiApiKey(): string {
+  if (typeof window === 'undefined') return '';
+  return (
+    readFromStorage(window.sessionStorage) ||
+    readFromStorage(window.localStorage)
+  );
+}
+
+export function saveGeminiApiKey(
+  apiKey: string,
+  rememberOnDevice: boolean = false,
+): void {
+  if (typeof window === 'undefined') return;
+  const trimmed = apiKey.trim();
+  if (!trimmed) {
+    removeFromStorage(window.sessionStorage);
+    removeFromStorage(window.localStorage);
+    return;
+  }
+
+  try {
+    if (rememberOnDevice) {
       window.localStorage.setItem(GEMINI_API_KEY_STORAGE_KEY, trimmed);
+      removeFromStorage(window.sessionStorage);
     } else {
-      window.localStorage.removeItem(GEMINI_API_KEY_STORAGE_KEY);
+      window.sessionStorage.setItem(GEMINI_API_KEY_STORAGE_KEY, trimmed);
+      removeFromStorage(window.localStorage);
     }
   } catch {
     // Ignore storage quota or private-mode access errors
@@ -37,19 +85,23 @@ export function saveGeminiApiKey(apiKey: string): void {
 
 export function clearGeminiApiKey(): void {
   if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.removeItem(GEMINI_API_KEY_STORAGE_KEY);
-  } catch {
-    // Ignore storage errors
-  }
+  removeFromStorage(window.sessionStorage);
+  removeFromStorage(window.localStorage);
 }
 
 export function resolveGeminiApiKey(
   envKey: string | undefined = readEnvGeminiKey(),
 ): ApiKeyResolution {
-  const stored = getStoredGeminiApiKey();
-  if (stored) {
-    return { key: stored, source: 'localStorage' };
+  if (typeof window !== 'undefined') {
+    const sessionKey = readFromStorage(window.sessionStorage);
+    if (sessionKey) {
+      return { key: sessionKey, source: 'sessionStorage' };
+    }
+
+    const localKey = readFromStorage(window.localStorage);
+    if (localKey) {
+      return { key: localKey, source: 'localStorage' };
+    }
   }
 
   const normalizedEnv = envKey?.trim() ?? '';

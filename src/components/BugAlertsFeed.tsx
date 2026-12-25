@@ -4,6 +4,7 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  ImageOff,
   Play,
   ShieldAlert,
   Terminal,
@@ -13,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import type { BugAlert, RecentErrorContext } from '../types/bugsight';
+import { analyzeCommandRisk } from '../utils/commandSafety';
 import { validateSandboxFixCode } from '../utils/fixValidation';
 import { CodeBlock } from './CodeBlock';
 
@@ -25,6 +27,7 @@ interface BugAlertsFeedProps {
   onSpeakSummary: (voiceSummary: string) => void;
   onDismissAlert: (id: string) => void;
   onClearAlerts: () => void;
+  onClearPreviews?: () => void;
 }
 
 const SOURCE_LABELS: Record<BugAlert['source'], string> = {
@@ -42,8 +45,14 @@ export function BugAlertsFeed({
   onSpeakSummary,
   onDismissAlert,
   onClearAlerts,
+  onClearPreviews,
 }: BugAlertsFeedProps) {
   const [wrapFixCode, setWrapFixCode] = useState(true);
+  const [confirmingCommandIds, setConfirmingCommandIds] = useState<
+    Record<string, boolean>
+  >({});
+
+  const hasAnyPreview = alerts.some((alert) => Boolean(alert.previewUrl));
 
   return (
     <section
@@ -73,6 +82,17 @@ export function BugAlertsFeed({
             >
               Dedup: {recentErrors.length}/3
             </span>
+          )}
+          {hasAnyPreview && onClearPreviews && (
+            <button
+              id="clear-previews-btn"
+              type="button"
+              onClick={onClearPreviews}
+              className="inline-flex min-h-[30px] items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium text-slate-300 transition-colors hover:bg-white/[0.06] hover:text-white cursor-pointer"
+            >
+              <ImageOff className="h-3.5 w-3.5" />
+              <span>Clear Previews</span>
+            </button>
           )}
           {alerts.length > 0 && (
             <button
@@ -127,6 +147,11 @@ export function BugAlertsFeed({
               (fixValidation && !fixValidation.valid
                 ? fixValidation.reason
                 : undefined);
+
+            const commandRisk = alert.terminal_command
+              ? analyzeCommandRisk(alert.terminal_command)
+              : null;
+            const isConfirmingRisk = Boolean(confirmingCommandIds[alert.id]);
 
             return (
               <article
@@ -281,7 +306,7 @@ export function BugAlertsFeed({
                 )}
 
                 {/* Syntax-Highlighted terminal_command */}
-                {alert.terminal_command && (
+                {alert.terminal_command && commandRisk && (
                   <div className="mt-2.5 overflow-hidden rounded-lg bg-[#090D12]">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] px-3 py-2">
                       <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-wider text-slate-300">
@@ -290,17 +315,41 @@ export function BugAlertsFeed({
                       </span>
                       <button
                         type="button"
-                        onClick={() => onCopyCommand(alert)}
+                        onClick={() => {
+                          if (commandRisk.isRisky && !isConfirmingRisk) {
+                            setConfirmingCommandIds((prev) => ({
+                              ...prev,
+                              [alert.id]: true,
+                            }));
+                            return;
+                          }
+                          setConfirmingCommandIds((prev) => ({
+                            ...prev,
+                            [alert.id]: false,
+                          }));
+                          onCopyCommand(alert);
+                        }}
                         className={`inline-flex min-h-[28px] items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
-                          alert.approvedCommand
+                          alert.approvedCommand && !isConfirmingRisk
                             ? 'border border-emerald-500/45 bg-emerald-500/15 text-emerald-200'
-                            : 'border border-sky-500/45 bg-sky-500/15 text-sky-100 hover:bg-sky-500/25'
+                            : isConfirmingRisk
+                              ? 'border border-rose-500/50 bg-rose-700 text-white hover:bg-rose-600'
+                              : commandRisk.isRisky
+                                ? 'border border-amber-500/45 bg-amber-500/15 text-amber-100 hover:bg-amber-500/25'
+                                : 'border border-sky-500/45 bg-sky-500/15 text-sky-100 hover:bg-sky-500/25'
                         }`}
                       >
-                        {alert.approvedCommand ? (
+                        {alert.approvedCommand && !isConfirmingRisk ? (
                           <>
                             <Check className="h-3 w-3" />
                             <span>Copied!</span>
+                          </>
+                        ) : isConfirmingRisk ? (
+                          <>
+                            <AlertTriangle className="h-3 w-3" />
+                            <span>
+                              I reviewed this command — Copy anyway
+                            </span>
                           </>
                         ) : (
                           <>
@@ -310,12 +359,29 @@ export function BugAlertsFeed({
                         )}
                       </button>
                     </div>
+                    {commandRisk.isRisky && (
+                      <div
+                        role="alert"
+                        data-testid="risky-command-warning"
+                        className="flex items-start gap-2 border-b border-rose-500/30 bg-rose-500/12 px-3 py-2 text-xs text-rose-100"
+                      >
+                        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" />
+                        <div className="min-w-0">
+                          <p className="font-semibold text-amber-200">
+                            High-risk shell pattern detected — review carefully before running:
+                          </p>
+                          <p className="mt-0.5 text-rose-100/90">
+                            {commandRisk.reasons.join(' · ')}
+                          </p>
+                        </div>
+                      </div>
+                    )}
                     <div className="flex items-start gap-2 px-3 py-2.5">
                       <span className="select-none font-mono text-xs text-slate-400">
                         $
                       </span>
                       <CodeBlock
-                        code={alert.terminal_command}
+                        code={commandRisk.sanitizedCommand || alert.terminal_command}
                         language="bash"
                         wrap={true}
                         className="min-w-0 flex-1"

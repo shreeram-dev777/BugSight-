@@ -11,8 +11,8 @@ COPY . .
 
 RUN npm run build
 
-# Stage 2: Serve static assets with nginx on Cloud Run port 8080
-FROM nginx:1.27-alpine AS runtime
+# Stage 2: Serve static assets cleanly as non-root via unprivileged nginx on Cloud Run port 8080
+FROM nginxinc/nginx-unprivileged:1.27-alpine AS runtime
 ENV PORT=8080
 
 COPY nginx.conf /etc/nginx/templates/default.conf.template

@@ -233,12 +233,16 @@ export function HowItWorksStrip({
                 <span className="font-medium text-slate-100">
                   Privacy-first:
                 </span>{' '}
-                API key is stored only in your browser{' '}
+                API key is stored only in your browser (
+                <code className="rounded bg-[#0B0F14] px-1.5 py-0.5 font-mono text-xs text-slate-200">
+                  sessionStorage
+                </code>{' '}
+                by default, or{' '}
                 <code className="rounded bg-[#0B0F14] px-1.5 py-0.5 font-mono text-xs text-slate-200">
                   localStorage
-                </code>
-                , frames are sent only on screen changes (4s cooldown), and
-                fixes only run/copy after your approval.
+                </code>{' '}
+                if remembered), frames are sent only on screen changes (4s
+                cooldown), and fixes only run/copy after your approval.
               </p>
             </div>
           </div>

@@ -1,11 +1,16 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SANDBOX_PRESETS } from '../data/sandboxPresets';
+import { SANDBOX_PRESETS, buildSandboxSrcDoc } from '../data/sandboxPresets';
 import type { LogCategory } from '../types/bugsight';
-import { useDemoSandbox } from './useDemoSandbox';
+import {
+  MAX_CONSOLE_ITEMS,
+  MAX_CONSOLE_MESSAGE_CHARS,
+  SANDBOX_TIMEOUT_MS,
+  useDemoSandbox,
+} from './useDemoSandbox';
 
-describe('useDemoSandbox verification guard', () => {
+describe('useDemoSandbox verification & hardening', () => {
   let container: HTMLDivElement;
   let root: Root;
   let sandboxApi: ReturnType<typeof useDemoSandbox> | null = null;
@@ -18,7 +23,21 @@ describe('useDemoSandbox verification guard', () => {
       onLog,
       onFixVerified,
     });
-    return null;
+    return (
+      <iframe
+        ref={sandboxApi.iframeRef}
+        title="Sandbox Test Frame"
+        sandbox="allow-scripts"
+        srcDoc={sandboxApi.srcDoc || undefined}
+      />
+    );
+  }
+
+  function getIframeWindow(): Window {
+    const iframe = container.querySelector('iframe') as HTMLIFrameElement | null;
+    expect(iframe).not.toBeNull();
+    expect(iframe!.contentWindow).not.toBeNull();
+    return iframe!.contentWindow!;
   }
 
   beforeEach(() => {
@@ -31,11 +50,19 @@ describe('useDemoSandbox verification guard', () => {
   });
 
   afterEach(async () => {
+    vi.useRealTimers();
     await act(async () => {
       root.unmount();
     });
     container.remove();
     sandboxApi = null;
+  });
+
+  it('injects strict outbound-blocking CSP meta tag into srcDoc head', () => {
+    const doc = buildSandboxSrcDoc('console.log(1)', 'run-123');
+    expect(doc).toContain(
+      `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; connect-src 'none'; img-src 'none'; media-src 'none';" />`,
+    );
   });
 
   it('rejects collapsed single-line // commented fixedCode without overwriting code or marking Verified Fixed!', async () => {
@@ -67,7 +94,7 @@ describe('useDemoSandbox verification guard', () => {
     expect(onFixVerified).not.toHaveBeenCalled();
   });
 
-  it('applies valid multi-line async-json-parse fix and marks Verified Fixed! only when settled without errors', async () => {
+  it('applies valid multi-line async-json-parse fix and marks Verified Fixed! only for matching null origin & iframe contentWindow', async () => {
     await act(async () => {
       root.render(<Harness />);
     });
@@ -95,10 +122,42 @@ loadConfig();`;
     const runIdMatch = sandboxApi!.srcDoc.match(/var RUN_ID = "([^"]+)"/);
     expect(runIdMatch).not.toBeNull();
     const runId = runIdMatch![1];
+    const iframeWin = getIframeWindow();
 
     await act(async () => {
+      // Spoofed origin or source should be rejected
       window.dispatchEvent(
         new MessageEvent('message', {
+          origin: 'https://spoofed.example',
+          source: iframeWin,
+          data: {
+            source: 'bugsight-sandbox',
+            runId,
+            kind: 'console',
+            level: 'log',
+            message: 'BAD_ORIGIN',
+          },
+        }),
+      );
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          origin: 'null',
+          source: window,
+          data: {
+            source: 'bugsight-sandbox',
+            runId,
+            kind: 'console',
+            level: 'log',
+            message: 'BAD_SOURCE',
+          },
+        }),
+      );
+
+      // Authentic iframe messages
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          origin: 'null',
+          source: iframeWin,
           data: {
             source: 'bugsight-sandbox',
             runId,
@@ -110,6 +169,8 @@ loadConfig();`;
       );
       window.dispatchEvent(
         new MessageEvent('message', {
+          origin: 'null',
+          source: iframeWin,
           data: {
             source: 'bugsight-sandbox',
             runId,
@@ -121,10 +182,89 @@ loadConfig();`;
     });
 
     expect(sandboxApi!.verifiedFixed).toBe(true);
-    expect(sandboxApi!.output.some((item) => item.message === 'Port: 5173')).toBe(
-      true,
-    );
+    expect(sandboxApi!.output).toHaveLength(1);
+    expect(sandboxApi!.output[0].message).toBe('Port: 5173');
     expect(onFixVerified).toHaveBeenCalledWith('alert-1', true);
     expect(SANDBOX_PRESETS.some((p) => p.id === 'async-json-parse')).toBe(true);
+  });
+
+  it('triggers 5s watchdog timeout when run-settled is not received, clearing srcDoc, resetting isRunning, and logging error', async () => {
+    vi.useFakeTimers();
+
+    await act(async () => {
+      root.render(<Harness />);
+    });
+
+    await act(async () => {
+      sandboxApi!.applyFixAndVerify('alert-loop', 'while (true) {}');
+    });
+
+    expect(sandboxApi!.isRunning).toBe(true);
+    expect(sandboxApi!.srcDoc).not.toBe('');
+
+    await act(async () => {
+      vi.advanceTimersByTime(SANDBOX_TIMEOUT_MS);
+    });
+
+    expect(sandboxApi!.isRunning).toBe(false);
+    expect(sandboxApi!.srcDoc).toBe('');
+    expect(sandboxApi!.verifiedFixed).toBe(false);
+    expect(onFixVerified).toHaveBeenCalledWith('alert-loop', false);
+    expect(sandboxApi!.output.some((item) => item.level === 'error' && item.message.includes('timed out'))).toBe(true);
+    expect(onLog).toHaveBeenCalledWith(
+      'sandbox',
+      'Sandbox execution timed out',
+      expect.stringContaining('timed out after 5 seconds'),
+    );
+  });
+
+  it('caps console output to 100 items per run and truncates messages over 2000 characters', async () => {
+    await act(async () => {
+      root.render(<Harness />);
+    });
+
+    await act(async () => {
+      sandboxApi!.runCode('console.log("spam")');
+    });
+
+    const runId = sandboxApi!.srcDoc.match(/var RUN_ID = "([^"]+)"/)![1];
+    const iframeWin = getIframeWindow();
+    const oversizedMsg = 'A'.repeat(2500);
+
+    await act(async () => {
+      for (let i = 0; i < MAX_CONSOLE_ITEMS + 25; i++) {
+        window.dispatchEvent(
+          new MessageEvent('message', {
+            origin: 'null',
+            source: iframeWin,
+            data: {
+              source: 'bugsight-sandbox',
+              runId,
+              kind: 'console',
+              level: 'log',
+              message: i === 0 ? oversizedMsg : `line-${i}`,
+            },
+          }),
+        );
+      }
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          origin: 'null',
+          source: iframeWin,
+          data: {
+            source: 'bugsight-sandbox',
+            runId,
+            kind: 'run-settled',
+            hasError: false,
+          },
+        }),
+      );
+    });
+
+    expect(sandboxApi!.output).toHaveLength(MAX_CONSOLE_ITEMS);
+    expect(sandboxApi!.output[0].message.length).toBeLessThanOrEqual(
+      MAX_CONSOLE_MESSAGE_CHARS,
+    );
+    expect(sandboxApi!.output[0].message).toContain('[truncated]');
   });
 });

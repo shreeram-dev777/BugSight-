@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Eye, EyeOff, KeyRound, Trash2, X } from 'lucide-react';
+import { Eye, EyeOff, KeyRound, ShieldCheck, Trash2, X } from 'lucide-react';
 import { maskApiKey } from '../services/settings';
 import type { ApiKeyResolution } from '../types/bugsight';
 
@@ -8,7 +8,8 @@ interface SettingsModalProps {
   onClose: () => void;
   apiKeyResolution: ApiKeyResolution;
   storedKey: string;
-  onSaveKey: (key: string) => void;
+  isKeyRemembered?: boolean;
+  onSaveKey: (key: string, rememberOnDevice: boolean) => void;
   onClearStoredKey: () => void;
 }
 
@@ -17,18 +18,25 @@ export function SettingsModal({
   onClose,
   apiKeyResolution,
   storedKey,
+  isKeyRemembered,
   onSaveKey,
   onClearStoredKey,
 }: SettingsModalProps) {
   const [draftKey, setDraftKey] = useState(storedKey);
+  const [rememberOnDevice, setRememberOnDevice] = useState<boolean>(
+    isKeyRemembered ?? apiKeyResolution.source === 'localStorage',
+  );
   const [showKey, setShowKey] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
       setDraftKey(storedKey);
+      setRememberOnDevice(
+        isKeyRemembered ?? apiKeyResolution.source === 'localStorage',
+      );
       setShowKey(false);
     }
-  }, [isOpen, storedKey]);
+  }, [isOpen, storedKey, isKeyRemembered, apiKeyResolution.source]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -45,7 +53,7 @@ export function SettingsModal({
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
-    onSaveKey(draftKey);
+    onSaveKey(draftKey, rememberOnDevice);
     onClose();
   };
 
@@ -92,7 +100,7 @@ export function SettingsModal({
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           {/* Active key source status */}
           <div className="rounded-lg bg-[#0B0F14] px-3.5 py-2.5">
-            <div className="flex items-center justify-between text-xs">
+            <div className="flex items-center justify-between gap-2 text-xs">
               <span className="text-slate-300">Active Key Source</span>
               <span
                 className={`font-mono font-medium ${
@@ -101,7 +109,10 @@ export function SettingsModal({
                     : 'text-emerald-300'
                 }`}
               >
-                {apiKeyResolution.source === 'localStorage' && 'localStorage'}
+                {apiKeyResolution.source === 'sessionStorage' &&
+                  'sessionStorage (tab only)'}
+                {apiKeyResolution.source === 'localStorage' &&
+                  'localStorage (remembered)'}
                 {apiKeyResolution.source === 'env' && '.env (VITE_GEMINI_API_KEY)'}
                 {apiKeyResolution.source === 'none' && 'Not configured'}
               </span>
@@ -118,7 +129,7 @@ export function SettingsModal({
               htmlFor="gemini-api-key-input"
               className="block text-xs font-medium text-slate-200"
             >
-              Gemini API Key (saved in browser localStorage)
+              Gemini API Key (clears when tab closes by default)
             </label>
             <div className="relative mt-1.5">
               <input
@@ -145,12 +156,46 @@ export function SettingsModal({
                 )}
               </button>
             </div>
-            <p className="mt-2 text-xs leading-relaxed text-slate-300 text-pretty">
-              Overrides <code className="font-mono text-slate-100">VITE_GEMINI_API_KEY</code>{' '}
-              from <code className="font-mono text-slate-100">.env</code> when set.
-              Your key stays in your browser and is used to inspect captured IDE,
-              photo, and sandbox errors.
-            </p>
+
+            <label
+              htmlFor="remember-key-checkbox"
+              className="mt-3 flex items-start gap-2.5 text-xs text-slate-200 cursor-pointer select-none"
+            >
+              <input
+                id="remember-key-checkbox"
+                type="checkbox"
+                checked={rememberOnDevice}
+                onChange={(e) => setRememberOnDevice(e.target.checked)}
+                className="mt-0.5 h-3.5 w-3.5 rounded border border-white/25 bg-[#0B0F14] accent-emerald-500 cursor-pointer"
+              />
+              <span>
+                <span className="font-medium text-slate-100">
+                  Remember key on this device
+                </span>
+                <span className="block text-slate-400">
+                  Stores key in <code className="font-mono text-slate-300">localStorage</code>{' '}
+                  across browser restarts instead of{' '}
+                  <code className="font-mono text-slate-300">sessionStorage</code>.
+                </span>
+              </span>
+            </label>
+
+            <div className="mt-3 flex items-start gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-3 py-2.5 text-xs leading-relaxed text-slate-300">
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+              <p className="text-pretty">
+                <span className="font-semibold text-slate-100">Security tip:</span>{' '}
+                Restrict your Gemini API key in Google Cloud Console to HTTP
+                Referrer{' '}
+                <code className="font-mono text-emerald-300">
+                  https://bugsight-ai.cloud.run/*
+                </code>{' '}
+                and limit it to the{' '}
+                <span className="font-medium text-slate-100">
+                  Generative Language API
+                </span>
+                .
+              </p>
+            </div>
           </div>
 
           <div className="flex items-center justify-between gap-2 border-t border-white/[0.08] pt-3.5">

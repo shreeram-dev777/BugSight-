@@ -17,6 +17,7 @@ import {
   getStoredGeminiApiKey,
   getStoredIntroCollapsed,
   getStoredVoiceMuted,
+  isGeminiApiKeyRemembered,
   resolveGeminiApiKey,
   saveGeminiApiKey,
   setStoredIntroCollapsed,
@@ -26,6 +27,9 @@ import type { BugAlert } from './types/bugsight';
 
 export function App() {
   const [storedKey, setStoredKey] = useState<string>(() => getStoredGeminiApiKey());
+  const [isKeyRemembered, setIsKeyRemembered] = useState<boolean>(() =>
+    isGeminiApiKeyRemembered(),
+  );
   const [apiKeyResolution, setApiKeyResolution] = useState(() =>
     resolveGeminiApiKey(),
   );
@@ -67,11 +71,12 @@ export function App() {
   }, [isMuted, pipeline]);
 
   const handleSaveKey = useCallback(
-    (key: string) => {
-      saveGeminiApiKey(key);
+    (key: string, rememberOnDevice: boolean = false) => {
+      saveGeminiApiKey(key, rememberOnDevice);
       const nextStored = getStoredGeminiApiKey();
       const resolved = resolveGeminiApiKey();
       setStoredKey(nextStored);
+      setIsKeyRemembered(isGeminiApiKeyRemembered());
       setApiKeyResolution(resolved);
       if (resolved.source !== 'none') {
         pipeline.clearApiError();
@@ -79,7 +84,9 @@ export function App() {
       pipeline.appendLog(
         'system',
         nextStored
-          ? 'Saved Gemini API key to localStorage'
+          ? rememberOnDevice
+            ? 'Saved Gemini API key to localStorage'
+            : 'Saved Gemini API key to sessionStorage'
           : 'Cleared stored Gemini API key',
         resolved.source === 'env'
           ? 'Using VITE_GEMINI_API_KEY fallback from .env'
@@ -93,10 +100,11 @@ export function App() {
     clearGeminiApiKey();
     const resolved = resolveGeminiApiKey();
     setStoredKey('');
+    setIsKeyRemembered(false);
     setApiKeyResolution(resolved);
     pipeline.appendLog(
       'system',
-      'Cleared Gemini API key from localStorage',
+      'Cleared Gemini API key from browser storage',
       resolved.source === 'env'
         ? 'Active key fell back to VITE_GEMINI_API_KEY'
         : undefined,
@@ -272,6 +280,7 @@ export function App() {
                 onSpeakSummary={pipeline.emitVoiceAlert}
                 onDismissAlert={pipeline.dismissAlert}
                 onClearAlerts={pipeline.clearAlerts}
+                onClearPreviews={pipeline.clearAlertPreviews}
               />
             </div>
 
@@ -290,6 +299,7 @@ export function App() {
         onClose={() => setIsSettingsOpen(false)}
         apiKeyResolution={apiKeyResolution}
         storedKey={storedKey}
+        isKeyRemembered={isKeyRemembered}
         onSaveKey={handleSaveKey}
         onClearStoredKey={handleClearStoredKey}
       />
@@ -302,6 +312,7 @@ export function App() {
       {/* Keep sandbox iframe mounted once at root so mode/tab switches never re-run srcDoc */}
       {sandbox.srcDoc && (
         <iframe
+          ref={sandbox.iframeRef}
           title="BugSight JS Sandbox"
           sandbox="allow-scripts"
           srcDoc={sandbox.srcDoc}

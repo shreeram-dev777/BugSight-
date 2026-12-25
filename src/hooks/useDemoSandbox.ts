@@ -6,11 +6,27 @@ import {
 } from '../utils/fixValidation';
 import type { LogCategory, SandboxConsoleItem } from '../types/bugsight';
 
+export const SANDBOX_TIMEOUT_MS = 5000;
+export const MAX_CONSOLE_ITEMS = 100;
+export const MAX_CONSOLE_MESSAGE_CHARS = 2000;
+
 function createRunId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
   }
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+export function truncateSandboxMessage(
+  value: string,
+  maxChars: number = MAX_CONSOLE_MESSAGE_CHARS,
+): string {
+  if (value.length <= maxChars) return value;
+  const suffix = '… [truncated]';
+  if (maxChars <= suffix.length) {
+    return value.slice(0, maxChars);
+  }
+  return `${value.slice(0, maxChars - suffix.length)}${suffix}`;
 }
 
 export interface UseDemoSandboxOptions {
@@ -39,13 +55,22 @@ export function useDemoSandbox({
   const [verifiedFixed, setVerifiedFixed] = useState(false);
   const [isRunning, setIsRunning] = useState(false);
 
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const activeRunIdRef = useRef('');
+  const watchdogTimerRef = useRef<number | null>(null);
   const pendingVerifyRef = useRef<{ runId: string; alertId: string } | null>(
     null,
   );
   const codeRef = useRef(code);
   const autoAnalyzeRef = useRef(autoAnalyzeErrors);
   const callbacksRef = useRef({ onSandboxError, onLog, onFixVerified });
+
+  const clearWatchdog = useCallback(() => {
+    if (watchdogTimerRef.current !== null) {
+      window.clearTimeout(watchdogTimerRef.current);
+      watchdogTimerRef.current = null;
+    }
+  }, []);
 
   useEffect(() => {
     codeRef.current = code;
@@ -68,11 +93,16 @@ export function useDemoSandbox({
   const selectPreset = useCallback((presetId: string) => {
     const preset = SANDBOX_PRESETS.find((item) => item.id === presetId);
     if (!preset) return;
+    clearWatchdog();
+    activeRunIdRef.current = '';
+    pendingVerifyRef.current = null;
+    setIsRunning(false);
+    setSrcDoc('');
     setCodeState(preset.code);
     setActivePresetId(preset.id);
     setVerifiedFixed(false);
     setOutput([]);
-  }, []);
+  }, [clearWatchdog]);
 
   const runCode = useCallback(
     (overrideCode?: string, verifyingAlertId?: string) => {
@@ -88,6 +118,7 @@ export function useDemoSandbox({
         }
       }
 
+      clearWatchdog();
       const runId = createRunId();
       activeRunIdRef.current = runId;
       codeRef.current = targetCode;
@@ -113,9 +144,49 @@ export function useDemoSandbox({
             : 'Auto-analyze paused',
       );
       setSrcDoc(buildSandboxSrcDoc(targetCode, runId));
+
+      watchdogTimerRef.current = window.setTimeout(() => {
+        watchdogTimerRef.current = null;
+        if (activeRunIdRef.current !== runId) {
+          return;
+        }
+
+        activeRunIdRef.current = '';
+        setSrcDoc('');
+        setIsRunning(false);
+
+        const timeoutMessage =
+          'Sandbox execution timed out after 5 seconds (possible infinite loop or unresolved promise).';
+        setOutput((prev) => {
+          const timeoutItem: SandboxConsoleItem = {
+            id: createRunId(),
+            level: 'error',
+            message: timeoutMessage,
+            timestamp: Date.now(),
+          };
+          if (prev.length >= MAX_CONSOLE_ITEMS) {
+            return [...prev.slice(0, MAX_CONSOLE_ITEMS - 1), timeoutItem];
+          }
+          return [...prev, timeoutItem];
+        });
+
+        const pending = pendingVerifyRef.current;
+        if (pending && pending.runId === runId) {
+          pendingVerifyRef.current = null;
+          setVerifiedFixed(false);
+          callbacksRef.current.onFixVerified(pending.alertId, false);
+        }
+
+        callbacksRef.current.onLog(
+          'sandbox',
+          'Sandbox execution timed out',
+          timeoutMessage,
+        );
+      }, SANDBOX_TIMEOUT_MS);
+
       return { valid: true } satisfies FixValidationResult;
     },
-    [],
+    [clearWatchdog],
   );
 
   const applyFixAndVerify = useCallback(
@@ -135,8 +206,12 @@ export function useDemoSandbox({
 
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
+      const expectedSource = iframeRef.current?.contentWindow ?? null;
       const data = event.data;
       if (
+        event.origin !== 'null' ||
+        !expectedSource ||
+        event.source !== expectedSource ||
         !data ||
         typeof data !== 'object' ||
         data.source !== 'bugsight-sandbox' ||
@@ -148,29 +223,43 @@ export function useDemoSandbox({
       if (data.kind === 'console') {
         const level: SandboxConsoleItem['level'] =
           data.level === 'error' || data.level === 'warn' ? data.level : 'log';
-        setOutput((prev) => [
-          ...prev,
-          {
-            id: createRunId(),
-            level,
-            message: String(data.message ?? ''),
-            timestamp: Date.now(),
-          },
-        ]);
+        const message = truncateSandboxMessage(String(data.message ?? ''));
+        setOutput((prev) => {
+          if (prev.length >= MAX_CONSOLE_ITEMS) {
+            return prev;
+          }
+          return [
+            ...prev,
+            {
+              id: createRunId(),
+              level,
+              message,
+              timestamp: Date.now(),
+            },
+          ];
+        });
       } else if (data.kind === 'runtime-error') {
-        const msg = String(data.message ?? 'Runtime error');
-        const stack = typeof data.stack === 'string' ? data.stack : undefined;
+        const msg = truncateSandboxMessage(
+          String(data.message ?? 'Runtime error'),
+        );
+        const stack =
+          typeof data.stack === 'string'
+            ? truncateSandboxMessage(data.stack)
+            : undefined;
 
-        setOutput((prev) => [
-          ...prev,
-          {
+        setOutput((prev) => {
+          const errorItem: SandboxConsoleItem = {
             id: createRunId(),
             level: 'error',
             message: msg,
             stack,
             timestamp: Date.now(),
-          },
-        ]);
+          };
+          if (prev.length >= MAX_CONSOLE_ITEMS) {
+            return [...prev.slice(0, MAX_CONSOLE_ITEMS - 1), errorItem];
+          }
+          return [...prev, errorItem];
+        });
 
         const pending = pendingVerifyRef.current;
         if (pending && pending.runId === data.runId) {
@@ -189,6 +278,7 @@ export function useDemoSandbox({
           );
         }
       } else if (data.kind === 'run-settled') {
+        clearWatchdog();
         setIsRunning(false);
         const pending = pendingVerifyRef.current;
         if (pending && pending.runId === data.runId) {
@@ -206,12 +296,16 @@ export function useDemoSandbox({
     };
 
     window.addEventListener('message', handleMessage);
-    return () => window.removeEventListener('message', handleMessage);
-  }, []);
+    return () => {
+      window.removeEventListener('message', handleMessage);
+      clearWatchdog();
+    };
+  }, [clearWatchdog]);
 
   const hasRuntimeError = output.some((item) => item.level === 'error');
 
   return {
+    iframeRef,
     isOpen,
     setIsOpen,
     code,

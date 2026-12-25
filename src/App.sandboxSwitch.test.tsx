@@ -10,6 +10,7 @@ describe('App sandbox console output stability across Mobile Preview switches', 
   beforeEach(() => {
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     window.localStorage.clear();
+    window.sessionStorage.clear();
     Object.defineProperty(navigator, 'mediaDevices', {
       configurable: true,
       value: {
@@ -42,15 +43,48 @@ describe('App sandbox console output stability across Mobile Preview switches', 
 
     const iframes = container.querySelectorAll('iframe[title="BugSight JS Sandbox"]');
     expect(iframes).toHaveLength(1);
+    const iframe = iframes[0] as HTMLIFrameElement;
+    expect(iframe.getAttribute('sandbox')).toBe('allow-scripts');
 
-    const srcDoc = iframes[0].getAttribute('srcDoc') ?? iframes[0].getAttribute('srcdoc') ?? '';
+    const srcDoc = iframe.getAttribute('srcDoc') ?? iframe.getAttribute('srcdoc') ?? '';
     const runIdMatch = srcDoc.match(/var RUN_ID = "([^"]+)"/);
     expect(runIdMatch).not.toBeNull();
     const runId = runIdMatch![1];
 
     await act(async () => {
+      // Spoofed origin or source must be ignored
       window.dispatchEvent(
         new MessageEvent('message', {
+          origin: 'https://evil.example',
+          source: iframe.contentWindow,
+          data: {
+            source: 'bugsight-sandbox',
+            runId,
+            kind: 'console',
+            level: 'log',
+            message: 'spoofed-origin',
+          },
+        }),
+      );
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          origin: 'null',
+          source: window,
+          data: {
+            source: 'bugsight-sandbox',
+            runId,
+            kind: 'console',
+            level: 'log',
+            message: 'spoofed-source',
+          },
+        }),
+      );
+
+      // Authentic sandbox iframe message
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          origin: 'null',
+          source: iframe.contentWindow,
           data: {
             source: 'bugsight-sandbox',
             runId,
@@ -62,6 +96,8 @@ describe('App sandbox console output stability across Mobile Preview switches', 
       );
       window.dispatchEvent(
         new MessageEvent('message', {
+          origin: 'null',
+          source: iframe.contentWindow,
           data: {
             source: 'bugsight-sandbox',
             runId,
@@ -75,6 +111,8 @@ describe('App sandbox console output stability across Mobile Preview switches', 
     const consoleBefore = container.querySelector('#sandbox-console-output');
     expect(consoleBefore?.children).toHaveLength(1);
     expect(consoleBefore?.textContent).toContain('Rendering profile header...');
+    expect(consoleBefore?.textContent).not.toContain('spoofed-origin');
+    expect(consoleBefore?.textContent).not.toContain('spoofed-source');
 
     // Switch to Mobile Preview -> Watch Built-In Sandbox -> Photo -> Sandbox
     const mobilePreviewBtn = container.querySelector('#toggle-mobile-preview') as HTMLButtonElement | null;

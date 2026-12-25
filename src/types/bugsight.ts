@@ -103,7 +103,7 @@ export interface ApiBannerError {
 
 export interface ApiKeyResolution {
   key: string;
-  source: 'localStorage' | 'env' | 'none';
+  source: 'sessionStorage' | 'localStorage' | 'env' | 'none';
 }
 
 export interface CompressedFrame {
