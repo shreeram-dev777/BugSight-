@@ -91,14 +91,14 @@ export function SettingsModal({
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           {/* Active key source status */}
-          <div className="rounded-lg border border-white/[0.08] bg-[#0B0F14] px-3.5 py-2.5">
+          <div className="rounded-lg bg-[#0B0F14] px-3.5 py-2.5">
             <div className="flex items-center justify-between text-xs">
-              <span className="text-slate-400">Active Key Source</span>
+              <span className="text-slate-300">Active Key Source</span>
               <span
                 className={`font-mono font-medium ${
                   apiKeyResolution.source === 'none'
-                    ? 'text-slate-400'
-                    : 'text-emerald-400'
+                    ? 'text-slate-300'
+                    : 'text-emerald-300'
                 }`}
               >
                 {apiKeyResolution.source === 'localStorage' && 'localStorage'}
@@ -107,7 +107,7 @@ export function SettingsModal({
               </span>
             </div>
             {apiKeyResolution.source !== 'none' && (
-              <p className="mt-1 font-mono text-[11px] text-slate-400">
+              <p className="mt-1 font-mono text-xs text-slate-400">
                 Resolved key: {maskApiKey(apiKeyResolution.key)}
               </p>
             )}
@@ -116,7 +116,7 @@ export function SettingsModal({
           <div>
             <label
               htmlFor="gemini-api-key-input"
-              className="block text-xs font-medium text-slate-300"
+              className="block text-xs font-medium text-slate-200"
             >
               Gemini API Key (saved in browser localStorage)
             </label>
@@ -129,14 +129,14 @@ export function SettingsModal({
                 placeholder="AIza..."
                 autoComplete="off"
                 spellCheck={false}
-                className="w-full rounded-lg border border-white/10 bg-[#0B0F14] py-2 pr-10 pl-3 font-mono text-xs text-slate-100 placeholder:text-slate-600 focus:border-emerald-500/60 focus:outline-none"
+                className="w-full rounded-lg border border-white/15 bg-[#0B0F14] py-2 pr-10 pl-3 font-mono text-xs text-slate-100 placeholder:text-slate-400 focus:border-emerald-400 focus:outline-none"
               />
               <button
                 id="toggle-key-visibility"
                 type="button"
                 onClick={() => setShowKey((prev) => !prev)}
                 aria-label={showKey ? 'Hide API key' : 'Show API key'}
-                className="absolute inset-y-0 right-0 flex items-center px-2.5 text-slate-400 hover:text-slate-200 cursor-pointer"
+                className="absolute inset-y-0 right-0 flex items-center px-2.5 text-slate-300 hover:text-white cursor-pointer"
               >
                 {showKey ? (
                   <EyeOff className="h-4 w-4" />
@@ -145,9 +145,9 @@ export function SettingsModal({
                 )}
               </button>
             </div>
-            <p className="mt-2 text-[11px] leading-relaxed text-slate-400">
-              Overrides <code className="font-mono text-slate-300">VITE_GEMINI_API_KEY</code>{' '}
-              from <code className="font-mono text-slate-300">.env</code> when set.
+            <p className="mt-2 text-xs leading-relaxed text-slate-300 text-pretty">
+              Overrides <code className="font-mono text-slate-100">VITE_GEMINI_API_KEY</code>{' '}
+              from <code className="font-mono text-slate-100">.env</code> when set.
               Your key stays in your browser and is used to inspect captured IDE,
               photo, and sandbox errors.
             </p>
@@ -162,7 +162,7 @@ export function SettingsModal({
                   onClearStoredKey();
                   setDraftKey('');
                 }}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-300 transition-colors hover:bg-rose-500/15 cursor-pointer"
+                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-rose-500/35 bg-rose-500/15 px-3 py-1.5 text-xs font-medium text-rose-200 transition-colors hover:bg-rose-500/20 cursor-pointer"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 <span>Clear Stored Key</span>
@@ -175,14 +175,14 @@ export function SettingsModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-lg border border-white/10 bg-[#161E29] px-3 py-1.5 text-xs font-medium text-slate-300 transition-colors hover:bg-[#1D2735] cursor-pointer"
+                className="min-h-[34px] rounded-lg border border-white/15 bg-[#161E29] px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:bg-[#1D2735] hover:text-white cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 id="save-settings-btn"
                 type="submit"
-                className="rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-500 cursor-pointer"
+                className="min-h-[34px] rounded-lg bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-600 cursor-pointer"
               >
                 Save Key
               </button>

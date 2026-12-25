@@ -12,10 +12,23 @@
     background-color: #0b0f14;
   }
 
+  :where(a, button, input, textarea, select, [tabindex]):focus-visible {
+    outline: 2px solid #34d399;
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      scroll-behavior: auto !important;
+    }
+  }
+
   /* Subtle dark scrollbars for log and sandbox panels */
   * {
     scrollbar-width: thin;
-    scrollbar-color: rgba(148, 163, 184, 0.22) transparent;
+    scrollbar-color: rgba(148, 163, 184, 0.25) transparent;
   }
 
   *::-webkit-scrollbar {
@@ -28,11 +41,11 @@
   }
 
   *::-webkit-scrollbar-thumb {
-    background-color: rgba(148, 163, 184, 0.22);
+    background-color: rgba(148, 163, 184, 0.25);
     border-radius: 9999px;
   }
 
   *::-webkit-scrollbar-thumb:hover {
-    background-color: rgba(148, 163, 184, 0.36);
+    background-color: rgba(148, 163, 184, 0.4);
   }
 }

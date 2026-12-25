@@ -54,7 +54,7 @@ export function ToastContainer({ toasts, onDismiss }: ToastContainerProps) {
             <div className="min-w-0">
               <p className="font-semibold">{toast.text}</p>
               {toast.detail && (
-                <p className="text-[11px] opacity-80">{toast.detail}</p>
+                <p className="mt-0.5 text-xs text-slate-200">{toast.detail}</p>
               )}
             </div>
             <button

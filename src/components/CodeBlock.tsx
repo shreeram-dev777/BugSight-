@@ -12,9 +12,9 @@ const TOKEN_CLASSES: Record<TokenKind, string> = {
   plain: 'text-slate-100',
   keyword: 'text-sky-300 font-medium',
   string: 'text-emerald-300',
-  comment: 'text-slate-500 italic',
+  comment: 'text-slate-400 italic',
   number: 'text-amber-300',
-  operator: 'text-slate-400',
+  operator: 'text-slate-300',
   flag: 'text-amber-200',
 };
 

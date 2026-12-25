@@ -64,11 +64,14 @@ describe('ActivityLogPanel component', () => {
     expect(voiceTab?.textContent).toBe('Voice (1)');
     expect(systemTab?.textContent).toBe('System (1)');
 
-    // 0-count tabs are subtly dimmed while active tabs are not
-    expect(captureTab?.className).toContain('opacity-50');
-    expect(sandboxTab?.className).toContain('opacity-50');
-    expect(analysisTab?.className).not.toContain('opacity-50');
-    expect(systemTab?.className).not.toContain('opacity-50');
+    // 0-count tabs remain subtly dimmed while preserving WCAG AA contrast (>= 4.5:1)
+    expect(captureTab?.getAttribute('data-empty')).toBe('true');
+    expect(sandboxTab?.getAttribute('data-empty')).toBe('true');
+    expect(captureTab?.className).toContain('text-slate-400');
+    expect(sandboxTab?.className).toContain('text-slate-400');
+    expect(analysisTab?.getAttribute('data-empty')).toBe('false');
+    expect(analysisTab?.className).toContain('text-slate-200');
+    expect(systemTab?.className).toContain('text-slate-200');
 
     expect(container.textContent).toContain('Gemini API Key Required');
     expect(container.textContent).toContain('Frame sent for analysis');

@@ -100,18 +100,18 @@ export function MobileFallbackPanel({
       {/* Mobile Fallback Notice */}
       <div
         id="mobile-fallback-notice"
-        className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3.5 py-3"
+        className="flex flex-wrap items-start justify-between gap-3 rounded-lg bg-amber-500/12 px-3.5 py-3"
       >
         <div className="flex items-start gap-2.5">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
           <div>
             <h2
               id="mobile-fallback-heading"
-              className="text-xs font-semibold text-amber-200 sm:text-sm"
+              className="text-xs font-semibold text-amber-100 sm:text-sm"
             >
               Live 1 FPS screen capture requires a desktop browser
             </h2>
-            <p className="mt-0.5 text-xs text-amber-200/80">
+            <p className="mt-1 text-xs leading-relaxed text-amber-100/90 text-pretty">
               Mobile Fallback Mode is active. Use Photo Upload/Snap or Watch
               Built-In Sandbox below to run the exact same Gemini diagnosis,
               voice alert, and action card pipeline.
@@ -123,7 +123,7 @@ export function MobileFallbackPanel({
           <button
             type="button"
             onClick={onExitPreviewOverride}
-            className="shrink-0 rounded-md border border-amber-400/30 bg-amber-500/15 px-2.5 py-1 text-[11px] font-medium text-amber-100 hover:bg-amber-500/25 cursor-pointer"
+            className="min-h-[30px] shrink-0 rounded-md border border-amber-400/35 bg-amber-500/15 px-2.5 py-1 text-xs font-medium text-amber-100 hover:bg-amber-500/25 cursor-pointer"
           >
             Back to Desktop Capture
           </button>
@@ -131,15 +131,15 @@ export function MobileFallbackPanel({
       </div>
 
       {/* Mode Switcher */}
-      <div className="grid grid-cols-2 gap-2 rounded-lg border border-white/[0.08] bg-[#0B0F14] p-1">
+      <div className="grid grid-cols-2 gap-1.5 rounded-lg bg-[#0B0F14] p-1">
         <button
           id="mobile-mode-photo"
           type="button"
           onClick={() => setActiveTab('photo')}
-          className={`flex items-center justify-center gap-2 rounded-md px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${
+          className={`flex min-h-[36px] items-center justify-center gap-2 rounded-md px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${
             activeTab === 'photo'
-              ? 'bg-[#18212E] text-slate-100 shadow-sm'
-              : 'text-slate-400 hover:text-slate-200'
+              ? 'bg-[#18212E] text-slate-50 shadow-sm'
+              : 'text-slate-300 hover:text-white'
           }`}
         >
           <Camera className="h-3.5 w-3.5 text-emerald-400" />
@@ -150,10 +150,10 @@ export function MobileFallbackPanel({
           id="mobile-mode-sandbox"
           type="button"
           onClick={() => setActiveTab('sandbox')}
-          className={`flex items-center justify-center gap-2 rounded-md px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${
+          className={`flex min-h-[36px] items-center justify-center gap-2 rounded-md px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${
             activeTab === 'sandbox'
-              ? 'bg-[#18212E] text-slate-100 shadow-sm'
-              : 'text-slate-400 hover:text-slate-200'
+              ? 'bg-[#18212E] text-slate-50 shadow-sm'
+              : 'text-slate-300 hover:text-white'
           }`}
         >
           <Code2 className="h-3.5 w-3.5 text-sky-400" />
@@ -189,17 +189,17 @@ export function MobileFallbackPanel({
             }}
             onDragLeave={() => setIsDragOver(false)}
             onDrop={handleDrop}
-            className={`rounded-lg border border-dashed p-5 text-center transition-colors ${
+            className={`rounded-lg p-5 text-center transition-colors ${
               isDragOver
-                ? 'border-emerald-400 bg-emerald-500/10'
-                : 'border-white/15 bg-[#0B0F14]'
+                ? 'bg-emerald-500/12 ring-1 ring-emerald-400'
+                : 'bg-[#0B0F14]'
             }`}
           >
-            <Upload className="mx-auto h-7 w-7 text-slate-400" />
-            <p className="mt-2 text-xs font-medium text-slate-200">
+            <Upload className="mx-auto h-7 w-7 text-slate-300" />
+            <p className="mt-2.5 text-xs font-medium text-slate-100">
               Upload a screenshot or snap a photo of a laptop or terminal screen
             </p>
-            <p className="mt-1 text-[11px] text-slate-400">
+            <p className="mt-1 text-xs text-slate-400 text-pretty">
               Images are automatically downscaled to ~720p JPEG and sent through
               the BugSight pipeline
             </p>
@@ -210,7 +210,7 @@ export function MobileFallbackPanel({
                 type="button"
                 disabled={isCompressingPhoto}
                 onClick={() => uploadInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-500 disabled:opacity-50 cursor-pointer"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-600 disabled:opacity-50 cursor-pointer"
               >
                 <Upload className="h-3.5 w-3.5" />
                 <span>
@@ -223,7 +223,7 @@ export function MobileFallbackPanel({
                 type="button"
                 disabled={isCompressingPhoto}
                 onClick={() => cameraInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#161E29] px-3.5 py-2 text-xs font-medium text-slate-200 transition-colors hover:bg-[#1E2938] disabled:opacity-50 cursor-pointer"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/15 bg-[#161E29] px-3.5 py-2 text-xs font-medium text-slate-100 transition-colors hover:bg-[#1E2938] disabled:opacity-50 cursor-pointer"
               >
                 <Camera className="h-3.5 w-3.5 text-emerald-400" />
                 <span>Snap Code Photo</span>
@@ -232,23 +232,23 @@ export function MobileFallbackPanel({
           </div>
 
           {photoError && (
-            <p role="alert" className="text-xs text-rose-400">
+            <p role="alert" className="text-xs text-rose-300">
               {photoError}
             </p>
           )}
 
           {photoPreview && (
-            <div className="flex items-center gap-3 rounded-lg border border-white/[0.08] bg-[#0B0F14] p-2.5">
+            <div className="flex items-center gap-3 rounded-lg bg-[#0B0F14] p-3">
               <img
                 src={photoPreview.imageDataUrl}
                 alt="Compressed code snapshot preview"
-                className="h-14 w-24 rounded border border-white/10 object-cover"
+                className="h-14 w-24 rounded object-cover"
               />
               <div className="text-xs">
-                <p className="font-medium text-slate-200">
+                <p className="font-medium text-slate-100">
                   Last Photo Compressed &amp; Dispatched
                 </p>
-                <p className="mt-0.5 font-mono text-[11px] text-slate-400">
+                <p className="mt-0.5 font-mono text-xs text-slate-300">
                   {photoPreview.width}×{photoPreview.height} JPEG ·{' '}
                   {photoPreview.sizeKb} KB
                 </p>

@@ -22,21 +22,21 @@ const STEPS = [
     number: 1,
     label: 'Share IDE/Terminal',
     icon: Monitor,
-    badgeClass: 'border-emerald-500/35 bg-emerald-500/15 text-emerald-300',
+    badgeClass: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300',
     iconClass: 'text-emerald-400',
   },
   {
     number: 2,
     label: 'AI Spots Errors & Speaks Up',
     icon: Volume2,
-    badgeClass: 'border-sky-500/35 bg-sky-500/15 text-sky-300',
+    badgeClass: 'border-sky-500/40 bg-sky-500/15 text-sky-300',
     iconClass: 'text-sky-400',
   },
   {
     number: 3,
     label: 'Approve to Copy or Apply Fix',
     icon: CheckCircle2,
-    badgeClass: 'border-emerald-500/35 bg-emerald-500/15 text-emerald-300',
+    badgeClass: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300',
     iconClass: 'text-emerald-400',
   },
 ] as const;
@@ -61,22 +61,25 @@ export function HowItWorksStrip({
     <section
       id="how-it-works-strip"
       aria-labelledby="how-it-works-heading"
-      className="mb-4 rounded-xl border border-white/[0.08] bg-[#111720]/95 px-3.5 py-2.5 sm:mb-5 sm:px-4"
+      className="mb-4 rounded-xl border border-white/[0.08] bg-[#111720] px-4 py-3 sm:mb-5 sm:px-5"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2.5 lg:flex-nowrap">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-emerald-500/25 bg-emerald-500/10">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 xl:flex-nowrap">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span
+            aria-hidden="true"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-emerald-500/30 bg-emerald-500/10"
+          >
             <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
           </span>
           <h2
             id="how-it-works-heading"
-            className="whitespace-nowrap text-xs font-semibold tracking-tight text-slate-100"
+            className="whitespace-nowrap text-[13px] font-semibold tracking-tight text-slate-50"
           >
             How BugSight Works
           </h2>
           {isCollapsed && (
-            <span className="hidden truncate text-[11px] text-slate-400 sm:inline">
-              · Share IDE/Terminal → AI Spots Errors &amp; Speaks Up → Approve
+            <span className="hidden truncate text-xs text-slate-300 sm:inline">
+              — Share IDE/Terminal → AI Spots Errors &amp; Speaks Up → Approve
               to Copy or Apply Fix
             </span>
           )}
@@ -85,28 +88,28 @@ export function HowItWorksStrip({
         {!isCollapsed && (
           <ol
             id="how-it-works-steps"
-            className="order-3 flex w-full flex-wrap items-center gap-1.5 lg:order-2 lg:w-auto lg:flex-1 lg:justify-center lg:flex-nowrap lg:gap-2"
+            className="order-3 flex w-full flex-wrap items-center gap-1.5 xl:order-2 xl:w-auto xl:flex-1 xl:justify-center xl:flex-nowrap xl:gap-2"
           >
             {STEPS.map((step, index) => {
               const Icon = step.icon;
               return (
                 <li
                   key={step.number}
-                  className="flex items-center gap-1.5 lg:gap-2"
+                  className="flex items-center gap-1.5 xl:gap-2"
                 >
-                  <div className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.07] bg-[#0B0F14] px-2.5 py-1 text-[11px] font-medium text-slate-200 whitespace-nowrap">
+                  <div className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#0B0F14] px-2.5 py-1.5 text-xs font-medium text-slate-100 whitespace-nowrap">
                     <span
-                      className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border font-mono text-[10px] font-semibold ${step.badgeClass}`}
+                      className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border font-mono text-[11px] font-semibold ${step.badgeClass}`}
                     >
                       {step.number}
                     </span>
-                    <Icon className={`h-3 w-3 shrink-0 ${step.iconClass}`} />
+                    <Icon className={`h-3.5 w-3.5 shrink-0 ${step.iconClass}`} />
                     <span>{step.label}</span>
                   </div>
                   {index < STEPS.length - 1 && (
                     <ArrowRight
                       aria-hidden="true"
-                      className="hidden h-3.5 w-3.5 shrink-0 text-slate-600 sm:block"
+                      className="hidden h-3.5 w-3.5 shrink-0 text-slate-500 sm:block"
                     />
                   )}
                 </li>
@@ -121,7 +124,7 @@ export function HowItWorksStrip({
           onClick={onToggleCollapsed}
           aria-expanded={!isCollapsed}
           aria-controls="how-it-works-details"
-          className="order-2 inline-flex shrink-0 items-center gap-1 rounded-lg border border-white/10 bg-[#0B0F14] px-2.5 py-1 text-[11px] font-medium text-slate-400 transition-colors hover:border-white/20 hover:text-slate-200 lg:order-3 cursor-pointer"
+          className="order-2 inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-lg border border-white/15 bg-[#0B0F14] px-2.5 py-1 text-xs font-medium text-slate-300 transition-colors hover:border-white/25 hover:text-white xl:order-3 cursor-pointer"
         >
           {isCollapsed ? (
             <>
@@ -140,35 +143,38 @@ export function HowItWorksStrip({
       {!isCollapsed && (
         <div
           id="how-it-works-details"
-          className="mt-2.5 grid grid-cols-1 gap-2 border-t border-white/[0.06] pt-2.5 md:grid-cols-3"
+          className="mt-3 grid grid-cols-1 divide-y divide-white/[0.08] border-t border-white/[0.08] pt-3 md:grid-cols-3 md:divide-x md:divide-y-0"
         >
           {/* 1. Languages Supported */}
-          <div className="min-w-0 rounded-lg border border-white/[0.06] bg-[#0B0F14]/90 px-3 py-2.5">
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-100">
-              <Code2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-              <span>Languages Supported</span>
-            </div>
-            <p className="mt-1.5 text-[11px] leading-relaxed text-slate-400">
-              <span className="font-medium text-slate-200">
+          <div className="min-w-0 pb-3 md:pr-4 md:pb-0">
+            <h3 className="flex items-center gap-2 text-xs font-semibold text-slate-100">
+              <Code2 className="h-4 w-4 shrink-0 text-emerald-400" />
+              Languages Supported
+            </h3>
+            <p className="mt-2 text-xs leading-relaxed text-slate-300 text-pretty">
+              <span className="font-medium text-slate-100">
                 Screen Watch &amp; Photo Mode:
               </span>{' '}
               Any language visible in your IDE or terminal.
             </p>
-            <div className="mt-1.5 flex flex-wrap gap-1">
+            <ul
+              aria-label="Supported languages"
+              className="mt-2 flex flex-wrap gap-1.5"
+            >
               {LANGUAGE_PILLS.map((lang) => (
-                <span
+                <li
                   key={lang}
-                  className="rounded border border-white/[0.08] bg-[#111720] px-1.5 py-0.5 font-mono text-[10px] text-slate-300"
+                  className="rounded-md border border-white/10 bg-[#0B0F14] px-2 py-0.5 font-mono text-xs text-slate-200"
                 >
                   {lang}
-                </span>
+                </li>
               ))}
-              <span className="rounded border border-white/[0.06] bg-[#111720]/60 px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
+              <li className="rounded-md border border-white/10 bg-[#0B0F14] px-2 py-0.5 font-mono text-xs text-slate-300">
                 + more
-              </span>
-            </div>
-            <p className="mt-1.5 text-[11px] leading-relaxed text-slate-400">
-              <span className="font-medium text-slate-200">
+              </li>
+            </ul>
+            <p className="mt-2 text-xs leading-relaxed text-slate-300 text-pretty">
+              <span className="font-medium text-slate-100">
                 Built-In Live Sandbox:
               </span>{' '}
               JavaScript (in-browser execution).
@@ -176,21 +182,22 @@ export function HowItWorksStrip({
           </div>
 
           {/* 2. Supported Environments */}
-          <div className="min-w-0 rounded-lg border border-white/[0.06] bg-[#0B0F14]/90 px-3 py-2.5">
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-100">
-              <Laptop className="h-3.5 w-3.5 shrink-0 text-sky-400" />
-              <span>Supported Environments</span>
-            </div>
-            <div className="mt-1.5 space-y-1.5 text-[11px] leading-relaxed text-slate-400">
-              <p>
-                <span className="font-medium text-slate-200">
+          <div className="min-w-0 py-3 md:px-4 md:py-0">
+            <h3 className="flex items-center gap-2 text-xs font-semibold text-slate-100">
+              <Laptop className="h-4 w-4 shrink-0 text-sky-400" />
+              Supported Environments
+            </h3>
+            <div className="mt-2 space-y-2 text-xs leading-relaxed text-slate-300">
+              <p className="text-pretty">
+                <span className="font-medium text-slate-100">
                   Desktop (Live 1 FPS Screen Capture):
                 </span>{' '}
                 Chrome or Edge on Windows, macOS, Linux, or ChromeOS — works
-                with VS Code, JetBrains, Terminal/PowerShell/Bash, and web IDEs.
+                with VS Code, JetBrains, Terminal/PowerShell/Bash, and web
+                IDEs.
               </p>
-              <p>
-                <span className="font-medium text-slate-200">
+              <p className="text-pretty">
+                <span className="font-medium text-slate-100">
                   Mobile (Android/iOS):
                 </span>{' '}
                 Photo/Screenshot Upload + Built-In JS Sandbox (live screen
@@ -200,14 +207,14 @@ export function HowItWorksStrip({
           </div>
 
           {/* 3. Requirements & Privacy */}
-          <div className="min-w-0 rounded-lg border border-white/[0.06] bg-[#0B0F14]/90 px-3 py-2.5">
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-100">
-              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-              <span>Requirements &amp; Privacy</span>
-            </div>
-            <div className="mt-1.5 space-y-1.5 text-[11px] leading-relaxed text-slate-400">
-              <p>
-                <span className="font-medium text-slate-200">
+          <div className="min-w-0 pt-3 md:pl-4 md:pt-0">
+            <h3 className="flex items-center gap-2 text-xs font-semibold text-slate-100">
+              <ShieldCheck className="h-4 w-4 shrink-0 text-amber-400" />
+              Requirements &amp; Privacy
+            </h3>
+            <div className="mt-2 space-y-2 text-xs leading-relaxed text-slate-300">
+              <p className="text-pretty">
+                <span className="font-medium text-slate-100">
                   Free Gemini API key required
                 </span>{' '}
                 —{' '}
@@ -215,19 +222,19 @@ export function HowItWorksStrip({
                   href="https://aistudio.google.com/apikey"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-0.5 font-medium text-emerald-400 underline decoration-emerald-500/40 underline-offset-2 hover:text-emerald-300"
+                  className="inline-flex items-center gap-1 font-medium text-emerald-300 underline decoration-emerald-400/50 underline-offset-2 hover:text-emerald-200"
                 >
                   <span>Get key in AI Studio</span>
-                  <ExternalLink className="h-2.5 w-2.5 shrink-0" />
+                  <ExternalLink className="h-3 w-3 shrink-0" />
                 </a>
                 .
               </p>
-              <p>
-                <span className="font-medium text-slate-200">
+              <p className="text-pretty">
+                <span className="font-medium text-slate-100">
                   Privacy-first:
                 </span>{' '}
                 API key is stored only in your browser{' '}
-                <code className="rounded bg-white/[0.06] px-1 py-0.5 font-mono text-[10px] text-slate-300">
+                <code className="rounded bg-[#0B0F14] px-1.5 py-0.5 font-mono text-xs text-slate-200">
                   localStorage
                 </code>
                 , frames are sent only on screen changes (4s cooldown), and

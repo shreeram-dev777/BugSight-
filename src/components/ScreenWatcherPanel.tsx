@@ -60,12 +60,12 @@ export function ScreenWatcherPanel({
             <Video className="h-4 w-4 shrink-0 text-emerald-400" />
             <h2
               id="screen-watcher-heading"
-              className="text-sm font-semibold text-slate-100"
+              className="text-sm font-semibold text-slate-50"
             >
               Screen-Watching Engine
             </h2>
           </div>
-          <p className="mt-0.5 text-xs text-slate-400">
+          <p className="mt-1 text-xs text-slate-300 text-pretty">
             1 FPS capture · 64×36 diff · &gt;4% &amp; 4s cooldown · ~720p JPEG
           </p>
         </div>
@@ -74,10 +74,10 @@ export function ScreenWatcherPanel({
           id="share-screen-btn"
           type="button"
           onClick={isWatching ? onStopWatching : onStartWatching}
-          className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+          className={`inline-flex min-h-[36px] shrink-0 items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors cursor-pointer ${
             isWatching
-              ? 'border border-rose-500/40 bg-rose-500/15 text-rose-200 hover:bg-rose-500/25'
-              : 'bg-emerald-600 text-white hover:bg-emerald-500'
+              ? 'border border-rose-500/45 bg-rose-500/15 text-rose-200 hover:bg-rose-500/25'
+              : 'bg-emerald-700 text-white hover:bg-emerald-600'
           }`}
         >
           {isWatching ? (
@@ -98,27 +98,27 @@ export function ScreenWatcherPanel({
       {errorMessage && (
         <div
           role="alert"
-          className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-200"
+          className="mt-3.5 flex items-center justify-between gap-3 rounded-lg border border-rose-500/35 bg-rose-500/12 px-3.5 py-2.5 text-xs text-rose-100"
         >
           <div className="flex min-w-0 items-center gap-2">
-            <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
+            <AlertCircle className="h-4 w-4 shrink-0 text-rose-300" />
             <span className="break-words">{errorMessage}</span>
           </div>
           <button
             type="button"
             onClick={onDismissError}
-            className="shrink-0 text-[11px] font-medium text-rose-300 hover:text-white cursor-pointer"
+            className="shrink-0 text-xs font-medium text-rose-200 hover:text-white cursor-pointer"
           >
             Dismiss
           </button>
         </div>
       )}
 
-      {/* Live Preview Thumbnail + Telemetry Grid */}
-      <div className="mt-4 grid gap-3.5 sm:grid-cols-12">
-        {/* Small Live Preview Thumbnail */}
+      {/* Live Preview Thumbnail + Unified Telemetry Readout */}
+      <div className="mt-4 grid gap-3.5 sm:grid-cols-12 sm:items-stretch">
+        {/* Live Preview Thumbnail */}
         <div className="min-w-0 sm:col-span-5">
-          <div className="relative aspect-video w-full overflow-hidden rounded-lg border border-white/[0.08] bg-[#0B0F14]">
+          <div className="relative aspect-video h-full min-h-[150px] w-full overflow-hidden rounded-lg bg-[#0B0F14]">
             <video
               ref={videoRef}
               muted
@@ -129,12 +129,12 @@ export function ScreenWatcherPanel({
             />
 
             {!isWatching && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center p-3 text-center">
-                <Monitor className="h-6 w-6 text-slate-600" />
-                <p className="mt-1.5 text-xs font-medium text-slate-300">
+              <div className="absolute inset-0 flex flex-col items-center justify-center p-4 text-center">
+                <Monitor className="h-6 w-6 text-slate-400" />
+                <p className="mt-2 text-xs font-medium text-slate-200">
                   No screen stream active
                 </p>
-                <p className="mt-0.5 text-[11px] text-slate-500">
+                <p className="mt-1 text-xs text-slate-400 text-pretty">
                   Share tab, VS Code, or terminal
                 </p>
               </div>
@@ -142,12 +142,12 @@ export function ScreenWatcherPanel({
 
             {isWatching && (
               <>
-                <div className="absolute top-2 left-2 inline-flex items-center gap-1.5 rounded bg-black/75 px-2 py-0.5 font-mono text-[10px] font-medium text-emerald-300 backdrop-blur-sm">
+                <div className="absolute top-2 left-2 inline-flex items-center gap-1.5 rounded bg-black/80 px-2 py-0.5 font-mono text-[11px] font-medium text-emerald-300 backdrop-blur-sm">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
                   <span>LIVE · 1 FPS</span>
                 </div>
                 {sourceResolution && (
-                  <div className="absolute right-2 bottom-2 rounded bg-black/75 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 backdrop-blur-sm">
+                  <div className="absolute right-2 bottom-2 rounded bg-black/80 px-2 py-0.5 font-mono text-[11px] text-slate-200 backdrop-blur-sm">
                     {sourceResolution}
                   </div>
                 )}
@@ -156,19 +156,19 @@ export function ScreenWatcherPanel({
           </div>
         </div>
 
-        {/* Live Change % Meter & Cooldown Countdown */}
-        <div className="flex min-w-0 flex-col justify-between gap-3 sm:col-span-7">
+        {/* Live Change % Meter & Cooldown Readout */}
+        <div className="flex min-w-0 flex-col justify-between rounded-lg bg-[#0B0F14] p-3.5 sm:col-span-7">
           {/* Change % Meter */}
-          <div className="rounded-lg border border-white/[0.08] bg-[#0B0F14] p-3">
+          <div>
             <div className="flex items-center justify-between gap-2">
-              <div className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-slate-300">
+              <div className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-slate-200">
                 <Activity className="h-3.5 w-3.5 shrink-0 text-slate-400" />
                 <span className="truncate">Change % (64×36 Diff)</span>
               </div>
               <span
                 id="change-percent-value"
                 className={`shrink-0 font-mono text-sm font-semibold tabular-nums ${
-                  isOverThreshold ? 'text-emerald-400' : 'text-slate-200'
+                  isOverThreshold ? 'text-emerald-300' : 'text-slate-100'
                 }`}
               >
                 {changePercent.toFixed(1)}%
@@ -190,16 +190,16 @@ export function ScreenWatcherPanel({
               />
             </div>
 
-            <div className="mt-1.5 flex items-center justify-between font-mono text-[11px] text-slate-500">
+            <div className="mt-2 flex items-center justify-between font-mono text-xs text-slate-400">
               <span>Trigger: &gt;4.0%</span>
-              <span>Samples: {framesSampled}</span>
+              <span className="tabular-nums">Samples: {framesSampled}</span>
             </div>
           </div>
 
           {/* Cooldown Countdown & JPEG Payload Summary */}
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            <div className="min-w-0 rounded-lg border border-white/[0.08] bg-[#0B0F14] p-3">
-              <div className="flex items-center justify-between gap-1 text-xs font-medium text-slate-300">
+          <div className="mt-3 grid grid-cols-1 gap-3 border-t border-white/[0.08] pt-3 sm:grid-cols-2 sm:gap-0 sm:divide-x sm:divide-white/[0.08]">
+            <div className="min-w-0 sm:pr-3">
+              <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-200">
                 <span className="inline-flex items-center gap-1.5">
                   <Timer className="h-3.5 w-3.5 shrink-0 text-slate-400" />
                   <span>Cooldown</span>
@@ -207,7 +207,7 @@ export function ScreenWatcherPanel({
                 <span
                   id="cooldown-value"
                   className={`font-mono text-xs font-semibold tabular-nums ${
-                    cooldownMs > 0 ? 'text-amber-300' : 'text-emerald-400'
+                    cooldownMs > 0 ? 'text-amber-300' : 'text-emerald-300'
                   }`}
                 >
                   {cooldownMs > 0
@@ -225,8 +225,8 @@ export function ScreenWatcherPanel({
               </div>
             </div>
 
-            <div className="min-w-0 rounded-lg border border-white/[0.08] bg-[#0B0F14] p-3">
-              <div className="text-xs font-medium text-slate-300">
+            <div className="min-w-0 sm:pl-3">
+              <div className="text-xs font-medium text-slate-200">
                 Last Frame Sent
               </div>
               <div className="mt-1.5 truncate font-mono text-xs text-slate-400">

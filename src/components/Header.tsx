@@ -59,12 +59,12 @@ export function Header({
   const cooldownSeconds = (cooldownMs / 1000).toFixed(1);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#0B0F14]/90 backdrop-blur-md">
+    <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#0B0F14]/92 backdrop-blur-md">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5 sm:px-6">
         {/* Brand & Logo */}
-        <div className="flex min-w-0 items-center gap-2.5">
+        <div className="flex min-w-0 items-center gap-3">
           <div
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[#121923] sm:h-9 sm:w-9"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-[#121923]"
             aria-hidden="true"
           >
             <svg
@@ -90,10 +90,10 @@ export function Header({
             </svg>
           </div>
           <div className="min-w-0">
-            <h1 className="truncate text-base font-semibold tracking-tight text-slate-100 sm:text-lg">
+            <h1 className="truncate text-lg font-semibold tracking-tight text-slate-50 sm:text-xl">
               BugSight
             </h1>
-            <p className="hidden truncate text-xs text-slate-400 sm:block">
+            <p className="hidden truncate text-xs text-slate-300 sm:block">
               Proactive AI coding companion
             </p>
           </div>
@@ -105,7 +105,7 @@ export function Header({
             id="status-pill"
             role="status"
             aria-live="polite"
-            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1.5 text-xs font-medium transition-colors sm:gap-2 sm:px-3 ${statusConfig.pillClass}`}
+            className={`inline-flex min-h-[34px] shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${statusConfig.pillClass}`}
           >
             <span className="relative flex h-2 w-2">
               {statusConfig.pulse && (
@@ -119,7 +119,7 @@ export function Header({
             </span>
             <span>{statusConfig.label}</span>
             {status === 'cooldown' && cooldownMs > 0 && (
-              <span className="font-mono text-[11px] tabular-nums opacity-90">
+              <span className="font-mono text-xs tabular-nums">
                 {cooldownSeconds}s
               </span>
             )}
@@ -131,11 +131,16 @@ export function Header({
               type="button"
               onClick={onToggleMobilePreview}
               aria-pressed={isMobilePreview}
-              title="Toggle Mobile Fallback Mode preview on desktop"
-              className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+              aria-label={
                 isMobilePreview
-                  ? 'border-amber-500/40 bg-amber-500/15 text-amber-200 hover:bg-amber-500/20'
-                  : 'border-white/10 bg-[#121923] text-slate-300 hover:border-white/20 hover:bg-[#17202C] hover:text-slate-100'
+                  ? 'Exit Mobile Preview'
+                  : 'Preview Mobile Mode'
+              }
+              title="Toggle Mobile Fallback Mode preview on desktop"
+              className={`inline-flex min-h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                isMobilePreview
+                  ? 'border-amber-500/45 bg-amber-500/15 text-amber-200 hover:bg-amber-500/20'
+                  : 'border-white/15 bg-[#121923] text-slate-200 hover:border-white/25 hover:bg-[#192331] hover:text-white'
               }`}
             >
               <Smartphone className="h-3.5 w-3.5" />
@@ -150,15 +155,16 @@ export function Header({
             type="button"
             onClick={onToggleMute}
             aria-pressed={isMuted}
+            aria-label={isMuted ? 'Unmute voice alerts' : 'Mute voice alerts'}
             title={isMuted ? 'Unmute voice alerts' : 'Mute voice alerts'}
-            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors sm:px-3 cursor-pointer ${
+            className={`inline-flex min-h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
               isMuted
-                ? 'border-rose-500/30 bg-rose-500/10 text-rose-300 hover:bg-rose-500/15'
-                : 'border-white/10 bg-[#121923] text-slate-200 hover:border-white/20 hover:bg-[#17202C]'
+                ? 'border-rose-500/35 bg-rose-500/15 text-rose-200 hover:bg-rose-500/20'
+                : 'border-white/15 bg-[#121923] text-slate-200 hover:border-white/25 hover:bg-[#192331] hover:text-white'
             }`}
           >
             {isMuted ? (
-              <VolumeX className="h-3.5 w-3.5 text-rose-400" />
+              <VolumeX className="h-3.5 w-3.5 text-rose-300" />
             ) : (
               <Volume2 className="h-3.5 w-3.5 text-emerald-400" />
             )}
@@ -172,13 +178,13 @@ export function Header({
             type="button"
             onClick={onOpenSettings}
             aria-label="Open Settings"
-            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-white/10 bg-[#121923] px-2.5 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-white/20 hover:bg-[#17202C] sm:px-3 cursor-pointer"
+            className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-white/15 bg-[#121923] px-3 py-1.5 text-xs font-medium text-slate-100 transition-colors hover:border-white/25 hover:bg-[#192331] cursor-pointer"
           >
-            <Settings className="h-3.5 w-3.5 text-slate-400" />
+            <Settings className="h-3.5 w-3.5 text-slate-300" />
             <span>Settings</span>
             <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                hasKey ? 'bg-emerald-400' : 'bg-slate-600'
+              className={`h-2 w-2 rounded-full ${
+                hasKey ? 'bg-emerald-400' : 'bg-slate-400'
               }`}
               aria-label={hasKey ? 'API key configured' : 'API key not configured'}
             />

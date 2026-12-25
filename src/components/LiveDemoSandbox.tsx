@@ -51,7 +51,7 @@ export function LiveDemoSandbox({
     <section
       id="live-demo-sandbox"
       aria-labelledby="live-demo-sandbox-heading"
-      className="rounded-xl border border-white/[0.08] bg-[#111720]"
+      className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#111720]"
     >
       {/* Header / Collapse Toggle */}
       <div className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
@@ -69,7 +69,7 @@ export function LiveDemoSandbox({
             <div className="flex flex-wrap items-center gap-2">
               <h2
                 id="live-demo-sandbox-heading"
-                className="text-sm font-semibold text-slate-100"
+                className="text-sm font-semibold text-slate-50"
               >
                 Live Demo Sandbox
               </h2>
@@ -83,12 +83,12 @@ export function LiveDemoSandbox({
                 </span>
               )}
               {!verifiedFixed && hasRuntimeError && (
-                <span className="rounded-full border border-rose-500/35 bg-rose-500/15 px-2 py-0.5 font-mono text-[10px] font-medium text-rose-300">
+                <span className="rounded-full border border-rose-500/40 bg-rose-500/15 px-2 py-0.5 font-mono text-[11px] font-medium text-rose-200">
                   Runtime Error
                 </span>
               )}
             </div>
-            <p className="mt-0.5 truncate text-xs text-slate-400">
+            <p className="mt-1 truncate text-xs text-slate-300">
               Test BugSight in-browser with isolated JS execution and instant fix
               verification
             </p>
@@ -102,7 +102,7 @@ export function LiveDemoSandbox({
             aria-label={
               isOpen ? 'Collapse Live Demo Sandbox' : 'Expand Live Demo Sandbox'
             }
-            className="rounded-lg border border-white/10 bg-[#161E29] p-1.5 text-slate-300 transition-colors hover:bg-[#1E2938] cursor-pointer"
+            className="min-h-[32px] min-w-[32px] rounded-lg border border-white/15 bg-[#161E29] p-1.5 text-slate-200 transition-colors hover:bg-[#1E2938] hover:text-white cursor-pointer"
           >
             {isOpen ? (
               <ChevronUp className="h-4 w-4" />
@@ -115,9 +115,9 @@ export function LiveDemoSandbox({
 
       {/* Collapsible Sandbox Body */}
       {isOpen && (
-        <div className="space-y-3 border-t border-white/[0.08] p-4 sm:p-5">
+        <div className="border-t border-white/[0.08]">
           {/* Presets & Run Controls */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-3 sm:px-5">
             <div className="flex flex-wrap items-center gap-1.5">
               {SANDBOX_PRESETS.map((preset) => (
                 <button
@@ -125,10 +125,11 @@ export function LiveDemoSandbox({
                   id={`sandbox-preset-${preset.id}`}
                   type="button"
                   onClick={() => onSelectPreset(preset.id)}
-                  className={`rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                  aria-pressed={activePresetId === preset.id}
+                  className={`min-h-[32px] rounded-md border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
                     activePresetId === preset.id
-                      ? 'border-sky-500/40 bg-sky-500/15 text-sky-200'
-                      : 'border-white/10 bg-[#0B0F14] text-slate-300 hover:border-white/20 hover:text-white'
+                      ? 'border-sky-400/50 bg-sky-500/15 text-sky-200'
+                      : 'border-white/12 bg-[#0B0F14] text-slate-300 hover:border-white/25 hover:text-white'
                   }`}
                 >
                   {preset.label}
@@ -136,16 +137,16 @@ export function LiveDemoSandbox({
               ))}
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 id="toggle-sandbox-watch"
                 type="button"
                 aria-pressed={autoAnalyzeErrors}
                 onClick={onToggleAutoAnalyze}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                   autoAnalyzeErrors
-                    ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
-                    : 'border-white/10 bg-[#0B0F14] text-slate-400'
+                    ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/20'
+                    : 'border-white/15 bg-[#0B0F14] text-slate-300 hover:text-white'
                 }`}
               >
                 {autoAnalyzeErrors ? (
@@ -163,7 +164,7 @@ export function LiveDemoSandbox({
                 type="button"
                 onClick={onRunCode}
                 disabled={isRunning}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-500 disabled:opacity-60 cursor-pointer"
+                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-600 disabled:opacity-60 cursor-pointer"
               >
                 <Play className="h-3.5 w-3.5 fill-current" />
                 <span>{isRunning ? 'Running...' : 'Run Code'}</span>
@@ -171,11 +172,11 @@ export function LiveDemoSandbox({
             </div>
           </div>
 
-          {/* Editable JavaScript Code Editor with Line Gutter */}
-          <div className="flex overflow-hidden rounded-lg border border-white/10 bg-[#0B0F14] focus-within:border-emerald-500/60">
+          {/* Flush Code Editor Band with Line Gutter */}
+          <div className="flex border-t border-white/[0.08] bg-[#0B0F14] focus-within:ring-1 focus-within:ring-inset focus-within:ring-emerald-500/60">
             <div
               aria-hidden="true"
-              className="select-none border-r border-white/[0.06] bg-[#090D12] px-2.5 py-3 text-right font-mono text-xs leading-relaxed text-slate-600"
+              className="select-none border-r border-white/[0.06] bg-[#090D12] px-3 py-3 text-right font-mono text-xs leading-relaxed text-slate-400 tabular-nums"
             >
               {lineNumbers.map((line) => (
                 <div key={line}>{line}</div>
@@ -192,40 +193,40 @@ export function LiveDemoSandbox({
             />
           </div>
 
-          {/* Output / Error Console Panel */}
-          <div className="rounded-lg border border-white/[0.08] bg-[#0B0F14] p-3">
-            <div className="flex items-center justify-between border-b border-white/[0.06] pb-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-300">
+          {/* Flush Output / Error Console Band */}
+          <div className="border-t border-white/[0.08] bg-[#090D12] px-4 py-3 sm:px-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5">
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-200">
                 <Terminal className="h-3.5 w-3.5 text-slate-400" />
                 <span>Console Output</span>
               </span>
-              <span className="font-mono text-[11px] text-slate-500">
+              <span className="font-mono text-xs text-slate-400">
                 Isolated iframe · catches runtime exceptions
               </span>
             </div>
 
             <div
               id="sandbox-console-output"
-              className="mt-2 max-h-40 space-y-1.5 overflow-y-auto font-mono text-xs"
+              className="max-h-40 space-y-1.5 overflow-y-auto border-t border-white/[0.06] pt-2.5 font-mono text-xs"
             >
               {output.length === 0 ? (
-                <p className="text-[11px] text-slate-500">
+                <p className="text-xs text-slate-400 text-pretty">
                   Pick a preset or edit JS above, then click{' '}
-                  <span className="text-slate-300">Run Code</span>.
+                  <span className="font-medium text-slate-200">Run Code</span>.
                 </p>
               ) : (
                 output.map((item) => (
                   <div
                     key={item.id}
-                    className={`rounded px-2.5 py-1.5 ${
+                    className={`rounded-md px-2.5 py-1.5 ${
                       item.level === 'error'
-                        ? 'border border-rose-500/35 bg-rose-500/15 text-rose-300'
+                        ? 'bg-rose-500/15 text-rose-200'
                         : item.level === 'warn'
-                          ? 'border border-amber-500/25 bg-amber-500/10 text-amber-300'
-                          : 'text-slate-300'
+                          ? 'bg-amber-500/12 text-amber-200'
+                          : 'text-slate-200'
                     }`}
                   >
-                    <span className="mr-2 uppercase opacity-75">
+                    <span className="mr-2 uppercase opacity-80">
                       [{item.level}]
                     </span>
                     <span className="break-all">{item.message}</span>
