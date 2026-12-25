@@ -52,6 +52,8 @@ export const SANDBOX_SECURITY_HEADERS = {
   'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
+  'Permissions-Policy':
+    'camera=(), microphone=(), geolocation=(), payment=(), display-capture=()',
   'Cache-Control': 'no-cache',
 };
 

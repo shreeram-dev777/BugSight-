@@ -75,9 +75,39 @@ describe('HTTP server, Sandbox CSP, Nginx, and Dockerfile hardening', () => {
       path.join(ROOT_DIR, 'public/sandbox-runner.js'),
       'utf8',
     );
+    expect(runnerJs).toContain('if (window.self === window.top) return;');
     expect(runnerJs).toContain("source: 'bugsight-sandbox'");
     expect(runnerJs).toContain("kind: 'ready'");
     expect(runnerJs).toContain("data.source !== 'bugsight-host'");
+
+    // Top-level execution guard: when opened directly outside an iframe, no listener or postMessage runs
+    const topAddCalls: unknown[][] = [];
+    const topPostCalls: unknown[][] = [];
+    const topWin: Record<string, unknown> = {
+      addEventListener: (...args: unknown[]) => topAddCalls.push(args),
+      parent: { postMessage: (...args: unknown[]) => topPostCalls.push(args) },
+    };
+    topWin.self = topWin;
+    topWin.top = topWin;
+    new Function('window', runnerJs)(topWin);
+    expect(topAddCalls).toHaveLength(0);
+    expect(topPostCalls).toHaveLength(0);
+
+    // Inside iframe (window.self !== window.top): registers listener and posts ready
+    const childAddCalls: unknown[][] = [];
+    const childPostCalls: unknown[][] = [];
+    const childWin: Record<string, unknown> = {
+      top: {},
+      addEventListener: (...args: unknown[]) => childAddCalls.push(args),
+      parent: { postMessage: (...args: unknown[]) => childPostCalls.push(args) },
+    };
+    childWin.self = childWin;
+    new Function('window', runnerJs)(childWin);
+    expect(childAddCalls).toHaveLength(1);
+    expect(childAddCalls[0][0]).toBe('message');
+    expect(childPostCalls).toEqual([
+      [{ source: 'bugsight-sandbox', kind: 'ready' }, '*'],
+    ]);
   });
 
   it('sends strict main CSP on standard routes and dedicated sandbox CSP on /sandbox.html and /sandbox-runner.js', async () => {
@@ -114,28 +144,31 @@ describe('HTTP server, Sandbox CSP, Nginx, and Dockerfile hardening', () => {
     const nullByteResp = await requestServer(port, 'GET', '/index.html%00.png');
     expect(nullByteResp.status).toBe(403);
 
-    if (fs.existsSync(path.join(ROOT_DIR, 'dist/sandbox.html'))) {
-      const sandboxHtmlResp = await requestServer(port, 'GET', '/sandbox.html');
-      expect(sandboxHtmlResp.status).toBe(200);
-      expect(sandboxHtmlResp.headers['content-type']).toBe(
-        'text/html; charset=utf-8',
-      );
-      for (const [key, val] of expectedSandboxHeaders) {
-        expect(sandboxHtmlResp.headers[key.toLowerCase()]).toBe(val);
-      }
+    expect(fs.existsSync(path.join(ROOT_DIR, 'dist/sandbox.html'))).toBe(true);
 
-      const sandboxJsResp = await requestServer(
-        port,
-        'GET',
-        '/sandbox-runner.js',
-      );
-      expect(sandboxJsResp.status).toBe(200);
-      expect(sandboxJsResp.headers['content-type']).toBe(
-        'application/javascript; charset=utf-8',
-      );
-      for (const [key, val] of expectedSandboxHeaders) {
-        expect(sandboxJsResp.headers[key.toLowerCase()]).toBe(val);
-      }
+    const sandboxHtmlResp = await requestServer(port, 'GET', '/sandbox.html');
+    expect(sandboxHtmlResp.status).toBe(200);
+    expect(sandboxHtmlResp.headers['content-type']).toBe(
+      'text/html; charset=utf-8',
+    );
+    expect(sandboxHtmlResp.headers['permissions-policy']).toBe(
+      'camera=(), microphone=(), geolocation=(), payment=(), display-capture=()',
+    );
+    for (const [key, val] of expectedSandboxHeaders) {
+      expect(sandboxHtmlResp.headers[key.toLowerCase()]).toBe(val);
+    }
+
+    const sandboxJsResp = await requestServer(
+      port,
+      'GET',
+      '/sandbox-runner.js',
+    );
+    expect(sandboxJsResp.status).toBe(200);
+    expect(sandboxJsResp.headers['content-type']).toBe(
+      'application/javascript; charset=utf-8',
+    );
+    for (const [key, val] of expectedSandboxHeaders) {
+      expect(sandboxJsResp.headers[key.toLowerCase()]).toBe(val);
     }
   });
 
@@ -161,6 +194,9 @@ describe('HTTP server, Sandbox CSP, Nginx, and Dockerfile hardening', () => {
     );
     expect(sandboxBlock).toContain('X-Frame-Options "SAMEORIGIN" always');
     expect(sandboxBlock).toContain('Referrer-Policy "no-referrer" always');
+    expect(sandboxBlock).toContain(
+      'Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), display-capture=()" always',
+    );
     expect(sandboxBlock).toContain('Cache-Control "no-cache" always');
 
     const locationBlocks = nginxConf.match(/location\s+[^{]+\{[\s\S]*?\}/g) ?? [];
@@ -172,6 +208,7 @@ describe('HTTP server, Sandbox CSP, Nginx, and Dockerfile hardening', () => {
       'Strict-Transport-Security',
       'X-Content-Type-Options',
       'Referrer-Policy',
+      'Permissions-Policy',
     ];
 
     for (const block of locationBlocks) {
@@ -179,7 +216,6 @@ describe('HTTP server, Sandbox CSP, Nginx, and Dockerfile hardening', () => {
         expect(block, `Missing ${header} in block:\n${block}`).toContain(header);
       }
       if (!block.includes('sandbox\\.html')) {
-        expect(block).toContain('Permissions-Policy');
         expect(block).toContain('X-Frame-Options "DENY" always');
       }
     }

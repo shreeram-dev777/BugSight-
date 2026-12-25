@@ -1,4 +1,6 @@
 (function () {
+  if (window.self === window.top) return;
+
   var executed = false;
 
   function formatArg(val) {
