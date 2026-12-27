@@ -156,7 +156,7 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0B0F14] text-slate-100">
+    <div className="min-h-screen overflow-x-clip bg-[#0B0F14] text-slate-100">
       <Header
         status={pipeline.status}
         cooldownMs={pipeline.cooldownMs}
@@ -169,7 +169,7 @@ export function App() {
         onToggleMobilePreview={handleToggleMobilePreview}
       />
 
-      <main className="mx-auto max-w-7xl px-3.5 py-4 sm:px-6 sm:py-5">
+      <main className="mx-auto max-w-7xl px-4 py-4 sm:px-6 sm:py-5">
         <HowItWorksStrip
           isCollapsed={isIntroCollapsed}
           onToggleCollapsed={handleToggleIntroCollapsed}
@@ -179,35 +179,43 @@ export function App() {
           <div
             id="api-error-banner"
             role="alert"
-            className={`mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs sm:mb-5 ${
+            className={`mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs sm:mb-5 sm:px-5 ${
               apiError.kind === 'rate_limit'
-                ? 'border-amber-500/35 bg-amber-500/10 text-amber-200'
-                : 'border-rose-500/35 bg-rose-500/10 text-rose-200'
+                ? 'border-amber-500/40 bg-amber-950/35 text-amber-100'
+                : 'border-red-500/40 bg-red-950/35 text-red-100'
             }`}
           >
-            <div className="flex min-w-0 items-start gap-2.5">
+            <div className="flex min-w-0 flex-1 items-start gap-2.5">
               <AlertTriangle
                 className={`mt-0.5 h-4 w-4 shrink-0 ${
                   apiError.kind === 'rate_limit'
-                    ? 'text-amber-400'
-                    : 'text-rose-400'
+                    ? 'text-amber-300'
+                    : 'text-red-300'
                 }`}
               />
               <div className="min-w-0">
-                <p className="font-semibold">{apiError.title}</p>
-                <p className="mt-0.5 opacity-90">{apiError.message}</p>
+                <p className="font-semibold text-slate-50">{apiError.title}</p>
+                <p
+                  className={`hanging-quote mt-0.5 text-pretty ${
+                    apiError.kind === 'rate_limit'
+                      ? 'text-amber-100'
+                      : 'text-red-100'
+                  }`}
+                >
+                  {apiError.message}
+                </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2">
               {isKeyBanner && (
                 <button
                   id="banner-open-settings-btn"
                   type="button"
                   onClick={() => setIsSettingsOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-black/30 px-3 py-1.5 text-xs font-medium text-white hover:bg-black/45 cursor-pointer"
+                  className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-700 bg-[#111720] px-3 py-1.5 text-xs font-medium text-slate-100 transition-colors hover:border-slate-600 hover:bg-slate-800 motion-reduce:transition-none cursor-pointer"
                 >
-                  <KeyRound className="h-3.5 w-3.5" />
+                  <KeyRound className="h-3.5 w-3.5 text-emerald-400" />
                   <span>Open Settings</span>
                 </button>
               )}
@@ -216,7 +224,7 @@ export function App() {
                 type="button"
                 onClick={pipeline.clearApiError}
                 aria-label="Dismiss API error banner"
-                className="rounded-lg p-1 opacity-80 hover:bg-black/20 hover:opacity-100 cursor-pointer"
+                className="inline-flex min-h-[34px] min-w-[34px] shrink-0 items-center justify-center whitespace-nowrap rounded-lg text-slate-300 transition-colors hover:bg-slate-800 hover:text-white motion-reduce:transition-none cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>

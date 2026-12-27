@@ -24,9 +24,19 @@ describe('SEO & crawler metadata', () => {
     expect(html).toContain(
       '<meta property="og:url" content="https://bugsight-ai.cloud.run/" />',
     );
-    expect(html).toContain('<meta name="twitter:card" content="summary" />');
+    expect(html).toContain('property="og:image"');
+    expect(html).toContain(
+      'content="https://bugsight-ai.cloud.run/og-image.png"',
+    );
+    expect(html).toContain('<meta property="og:image:width" content="1200" />');
+    expect(html).toContain('<meta property="og:image:height" content="630" />');
+    expect(html).toContain('<meta property="og:image:type" content="image/png" />');
+    expect(html).toContain(
+      '<meta name="twitter:card" content="summary_large_image" />',
+    );
     expect(html).toContain('name="twitter:title"');
     expect(html).toContain('name="twitter:description"');
+    expect(html).toContain('name="twitter:image"');
     expect(html).toContain(
       '<meta name="twitter:url" content="https://bugsight-ai.cloud.run/" />',
     );
@@ -46,6 +56,7 @@ describe('SEO & crawler metadata', () => {
     expect(jsonLd['@type']).toBe('SoftwareApplication');
     expect(jsonLd.applicationCategory).toBe('DeveloperApplication');
     expect(jsonLd.url).toBe('https://bugsight-ai.cloud.run/');
+    expect(jsonLd.image).toBe('https://bugsight-ai.cloud.run/og-image.png');
     expect(jsonLd.offers).toMatchObject({
       '@type': 'Offer',
       price: '0',
@@ -69,7 +80,7 @@ describe('SEO & crawler metadata', () => {
     expect(sitemap).toContain('<loc>https://bugsight-ai.cloud.run/</loc>');
   });
 
-  it('includes Google-Search-compliant favicon assets, head links, site name, and server/nginx MIME rules', () => {
+  it('includes Google-Search-compliant favicon assets, 1200x630 og-image.png, head links, site name, and server/nginx MIME rules', () => {
     const html = fs.readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8');
     expect(html).toContain('<meta name="application-name" content="BugSight" />');
     expect(html).toContain('<meta property="og:site_name" content="BugSight" />');
@@ -101,6 +112,7 @@ describe('SEO & crawler metadata', () => {
       expect(buf.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))).toBe(true);
       return [buf.readUInt32BE(16), buf.readUInt32BE(20)];
     };
+    expect(pngDim('og-image.png')).toEqual([1200, 630]);
     expect(pngDim('favicon-48x48.png')).toEqual([48, 48]);
     expect(pngDim('favicon-96x96.png')).toEqual([96, 96]);
     expect(pngDim('favicon-192x192.png')).toEqual([192, 192]);
@@ -126,6 +138,7 @@ describe('SEO & crawler metadata', () => {
     expect(serverJs).toContain("'.svg': 'image/svg+xml'");
 
     const nginxConf = fs.readFileSync(path.join(ROOT_DIR, 'nginx.conf'), 'utf8');
+    expect(nginxConf).toContain('og-image\\.png');
     expect(nginxConf).toContain('favicon');
     expect(nginxConf).toContain('try_files $uri =404');
   });

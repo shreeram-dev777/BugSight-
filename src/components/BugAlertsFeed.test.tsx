@@ -70,7 +70,7 @@ describe('BugAlertsFeed component', () => {
     expect(container.textContent).toContain('Dismiss');
 
     // Verify syntax highlighting produced colored keyword/string spans inside <code>
-    expect(container.querySelector('pre code .text-sky-300')?.textContent).toBe('const');
+    expect(container.querySelector('pre code [data-token="keyword"].text-amber-200')?.textContent).toBe('const');
     expect(container.querySelector('pre code .text-emerald-300')?.textContent).toBe('"Guest"');
 
     const buttons = Array.from(container.querySelectorAll('button'));

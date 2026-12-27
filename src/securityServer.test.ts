@@ -170,6 +170,15 @@ describe('HTTP server, Sandbox CSP, Nginx, and Dockerfile hardening', () => {
     for (const [key, val] of expectedSandboxHeaders) {
       expect(sandboxJsResp.headers[key.toLowerCase()]).toBe(val);
     }
+
+    if (fs.existsSync(path.join(ROOT_DIR, 'dist/og-image.png'))) {
+      const ogResp = await requestServer(port, 'GET', '/og-image.png');
+      expect(ogResp.status).toBe(200);
+      expect(ogResp.headers['content-type']).toBe('image/png');
+      for (const [key, val] of expectedMainHeaders) {
+        expect(ogResp.headers[key.toLowerCase()]).toBe(val);
+      }
+    }
   });
 
   it('configures nginx.conf with GET/HEAD restriction, server_tokens off, dotfile block, and dedicated sandbox headers', () => {

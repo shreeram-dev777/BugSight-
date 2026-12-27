@@ -1,5 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Eye, EyeOff, KeyRound, ShieldCheck, Trash2, X } from 'lucide-react';
+import {
+  AlertCircle,
+  Eye,
+  EyeOff,
+  KeyRound,
+  ShieldCheck,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { maskApiKey } from '../services/settings';
 import type { ApiKeyResolution } from '../types/bugsight';
 
@@ -11,6 +19,20 @@ interface SettingsModalProps {
   isKeyRemembered?: boolean;
   onSaveKey: (key: string, rememberOnDevice: boolean) => void;
   onClearStoredKey: () => void;
+}
+
+function validateGeminiKeyInput(rawKey: string): string | null {
+  const trimmed = rawKey.trim();
+  if (!trimmed) {
+    return 'Enter your Gemini API key before saving, or use Clear Stored Key below to remove an existing key.';
+  }
+  if (/\s/.test(trimmed)) {
+    return 'API keys cannot contain spaces or line breaks. Copy only the raw key from Google AI Studio and try again.';
+  }
+  if (!/^AIza[0-9A-Za-z_-]{8,}$/.test(trimmed)) {
+    return 'That does not look like a valid Gemini API key. Paste a key starting with "AIza" from Google AI Studio (not a URL or shell command).';
+  }
+  return null;
 }
 
 export function SettingsModal({
@@ -27,6 +49,7 @@ export function SettingsModal({
     isKeyRemembered ?? apiKeyResolution.source === 'localStorage',
   );
   const [showKey, setShowKey] = useState(false);
+  const [validationError, setValidationError] = useState<string | null>(null);
 
   useEffect(() => {
     if (isOpen) {
@@ -35,6 +58,7 @@ export function SettingsModal({
         isKeyRemembered ?? apiKeyResolution.source === 'localStorage',
       );
       setShowKey(false);
+      setValidationError(null);
     }
   }, [isOpen, storedKey, isKeyRemembered, apiKeyResolution.source]);
 
@@ -53,31 +77,37 @@ export function SettingsModal({
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
+    const errorMessage = validateGeminiKeyInput(draftKey);
+    if (errorMessage) {
+      setValidationError(errorMessage);
+      return;
+    }
+    setValidationError(null);
     onSaveKey(draftKey, rememberOnDevice);
     onClose();
   };
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="settings-modal-title"
     >
       <div
-        className="w-full max-w-md rounded-xl border border-white/10 bg-[#111720] p-5 shadow-2xl"
+        className="w-full max-w-md rounded-xl border border-slate-700/80 bg-[#111720] p-5 shadow-[0_24px_60px_-15px_rgba(2,6,23,0.92)]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-white/[0.08] pb-3.5">
+        <div className="flex items-start justify-between gap-3 border-b border-slate-800 pb-3.5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-[#161E29]">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-700 bg-[#161E29]">
               <KeyRound className="h-4 w-4 text-emerald-400" />
             </div>
             <div>
               <h2
                 id="settings-modal-title"
-                className="text-sm font-semibold text-slate-100"
+                className="text-sm font-semibold text-slate-50"
               >
                 BugSight Settings
               </h2>
@@ -90,20 +120,20 @@ export function SettingsModal({
             id="close-settings-btn"
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-white/[0.06] hover:text-slate-200 cursor-pointer"
+            className="inline-flex min-h-[32px] min-w-[32px] shrink-0 items-center justify-center whitespace-nowrap rounded-lg text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-100 motion-reduce:transition-none cursor-pointer"
             aria-label="Close settings modal"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="mt-4 space-y-4">
           {/* Active key source status */}
           <div className="rounded-lg bg-[#0B0F14] px-3.5 py-2.5">
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className="text-slate-300">Active Key Source</span>
               <span
-                className={`font-mono font-medium ${
+                className={`font-mono mono-slashed slashed-zero font-medium ${
                   apiKeyResolution.source === 'none'
                     ? 'text-slate-300'
                     : 'text-emerald-300'
@@ -118,7 +148,10 @@ export function SettingsModal({
               </span>
             </div>
             {apiKeyResolution.source !== 'none' && (
-              <p className="mt-1 font-mono text-xs text-slate-400">
+              <p
+                id="resolved-masked-key"
+                className="mt-1 font-mono mono-slashed slashed-zero text-xs text-slate-300"
+              >
                 Resolved key: {maskApiKey(apiKeyResolution.key)}
               </p>
             )}
@@ -136,11 +169,22 @@ export function SettingsModal({
                 id="gemini-api-key-input"
                 type={showKey ? 'text' : 'password'}
                 value={draftKey}
-                onChange={(e) => setDraftKey(e.target.value)}
+                onChange={(e) => {
+                  setDraftKey(e.target.value);
+                  if (validationError) setValidationError(null);
+                }}
                 placeholder="AIza..."
                 autoComplete="off"
                 spellCheck={false}
-                className="w-full rounded-lg border border-white/15 bg-[#0B0F14] py-2 pr-10 pl-3 font-mono text-xs text-slate-100 placeholder:text-slate-400 focus:border-emerald-400 focus:outline-none"
+                aria-invalid={Boolean(validationError)}
+                aria-describedby={
+                  validationError ? 'gemini-api-key-error' : undefined
+                }
+                className={`w-full rounded-lg border bg-[#0B0F14] py-2 pr-10 pl-3 font-mono mono-slashed slashed-zero text-xs text-slate-100 placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 ${
+                  validationError
+                    ? 'border-red-500/75 focus:border-red-400 focus-visible:outline-red-400'
+                    : 'border-slate-700 focus:border-emerald-400 focus-visible:outline-emerald-400'
+                }`}
               />
               <button
                 id="toggle-key-visibility"
@@ -157,6 +201,17 @@ export function SettingsModal({
               </button>
             </div>
 
+            {validationError && (
+              <div
+                id="gemini-api-key-error"
+                role="alert"
+                className="mt-2 flex items-start gap-2 rounded-lg bg-red-950/35 px-3 py-2 text-xs leading-relaxed text-red-100"
+              >
+                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-300" />
+                <p className="min-w-0 text-pretty">{validationError}</p>
+              </div>
+            )}
+
             <label
               htmlFor="remember-key-checkbox"
               className="mt-3 flex items-start gap-2.5 text-xs text-slate-200 cursor-pointer select-none"
@@ -166,31 +221,37 @@ export function SettingsModal({
                 type="checkbox"
                 checked={rememberOnDevice}
                 onChange={(e) => setRememberOnDevice(e.target.checked)}
-                className="mt-0.5 h-3.5 w-3.5 rounded border border-white/25 bg-[#0B0F14] accent-emerald-500 cursor-pointer"
+                className="mt-0.5 h-4 w-4 shrink-0 rounded border border-slate-600 bg-[#0B0F14] accent-emerald-500 cursor-pointer"
               />
               <span>
                 <span className="font-medium text-slate-100">
                   Remember key on this device
                 </span>
                 <span className="block text-slate-400">
-                  Stores key in <code className="font-mono text-slate-300">localStorage</code>{' '}
+                  Stores key in{' '}
+                  <code className="font-mono mono-slashed slashed-zero text-slate-300">
+                    localStorage
+                  </code>{' '}
                   across browser restarts instead of{' '}
-                  <code className="font-mono text-slate-300">sessionStorage</code>.
+                  <code className="font-mono mono-slashed slashed-zero text-slate-300">
+                    sessionStorage
+                  </code>
+                  .
                 </span>
               </span>
             </label>
 
-            <div className="mt-3 flex items-start gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-3 py-2.5 text-xs leading-relaxed text-slate-300">
+            <div className="mt-3 flex items-start gap-2 rounded-lg bg-emerald-950/20 px-3 py-2.5 text-xs leading-relaxed text-slate-200">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
-              <p className="text-pretty">
-                <span className="font-semibold text-slate-100">Security tip:</span>{' '}
+              <p className="hanging-quote min-w-0 text-pretty">
+                <span className="font-semibold text-slate-50">Security tip:</span>{' '}
                 Restrict your Gemini API key in Google Cloud Console to HTTP
                 Referrer{' '}
-                <code className="font-mono text-emerald-300">
+                <code className="font-mono mono-slashed slashed-zero text-emerald-300">
                   https://bugsight-ai.cloud.run/*
                 </code>{' '}
                 and limit it to the{' '}
-                <span className="font-medium text-slate-100">
+                <span className="font-medium text-slate-50">
                   Generative Language API
                 </span>
                 .
@@ -198,7 +259,7 @@ export function SettingsModal({
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-2 border-t border-white/[0.08] pt-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-3.5">
             {storedKey ? (
               <button
                 id="clear-stored-key-btn"
@@ -206,10 +267,11 @@ export function SettingsModal({
                 onClick={() => {
                   onClearStoredKey();
                   setDraftKey('');
+                  setValidationError(null);
                 }}
-                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-rose-500/35 bg-rose-500/15 px-3 py-1.5 text-xs font-medium text-rose-200 transition-colors hover:bg-rose-500/20 cursor-pointer"
+                className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-red-500/40 bg-red-500/15 px-3 py-1.5 text-xs font-medium text-red-100 transition-colors hover:bg-red-500/25 motion-reduce:transition-none cursor-pointer"
               >
-                <Trash2 className="h-3.5 w-3.5" />
+                <Trash2 className="h-3.5 w-3.5 shrink-0" />
                 <span>Clear Stored Key</span>
               </button>
             ) : (
@@ -220,14 +282,14 @@ export function SettingsModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="min-h-[34px] rounded-lg border border-white/15 bg-[#161E29] px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:bg-[#1D2735] hover:text-white cursor-pointer"
+                className="min-h-[34px] shrink-0 whitespace-nowrap rounded-lg border border-slate-700 bg-[#161E29] px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800 hover:text-white motion-reduce:transition-none cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 id="save-settings-btn"
                 type="submit"
-                className="min-h-[34px] rounded-lg bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-600 cursor-pointer"
+                className="min-h-[34px] shrink-0 whitespace-nowrap rounded-lg bg-emerald-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950 shadow-[0_6px_14px_-4px_rgba(6,78,59,0.55)] transition-colors hover:bg-emerald-400 motion-reduce:transition-none cursor-pointer"
               >
                 Save Key
               </button>

@@ -102,4 +102,55 @@ describe('SettingsModal component', () => {
 
     expect(onSaveKey).toHaveBeenCalledWith('AIzaTestKey12345', true);
   });
+
+  it('shows descriptive plain-English error messages and keeps modal open for empty or invalid keys', async () => {
+    const onSaveKey = vi.fn();
+    const onClose = vi.fn();
+
+    await act(async () => {
+      root.render(
+        <SettingsModal
+          isOpen={true}
+          onClose={onClose}
+          apiKeyResolution={{ key: '', source: 'none' }}
+          storedKey=""
+          isKeyRemembered={false}
+          onSaveKey={onSaveKey}
+          onClearStoredKey={vi.fn()}
+        />,
+      );
+    });
+
+    const input = container.querySelector('#gemini-api-key-input') as HTMLInputElement;
+    const form = container.querySelector('form') as HTMLFormElement;
+
+    // Empty submit shows descriptive guidance
+    await act(async () => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+
+    expect(onSaveKey).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    const emptyErr = container.querySelector('#gemini-api-key-error');
+    expect(emptyErr?.textContent).toContain('Enter your Gemini API key before saving');
+
+    // Invalid format submit shows format guidance
+    const setNativeValue = Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )?.set;
+    await act(async () => {
+      setNativeValue?.call(input, 'not-a-valid-key');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+
+    expect(onSaveKey).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    const formatErr = container.querySelector('#gemini-api-key-error');
+    expect(formatErr?.textContent).toContain('starting with "AIza"');
+  });
 });

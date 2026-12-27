@@ -8,11 +8,11 @@ interface ActivityLogPanelProps {
 }
 
 const CATEGORY_BADGES: Record<LogCategory, string> = {
-  analysis: 'border-sky-500/35 bg-sky-500/15 text-sky-200',
-  capture: 'border-emerald-500/35 bg-emerald-500/15 text-emerald-200',
-  sandbox: 'border-amber-500/35 bg-amber-500/15 text-amber-200',
-  voice: 'border-white/15 bg-white/[0.07] text-slate-200',
-  system: 'border-white/15 bg-slate-800/80 text-slate-200',
+  analysis: 'border-amber-500/35 bg-amber-500/12 text-amber-200',
+  capture: 'border-emerald-500/35 bg-emerald-500/12 text-emerald-200',
+  sandbox: 'border-emerald-500/30 bg-slate-800 text-emerald-200',
+  voice: 'border-slate-600 bg-slate-800 text-slate-200',
+  system: 'border-slate-700 bg-slate-900 text-slate-300',
 };
 
 const FILTER_OPTIONS: Array<{ value: 'all' | LogCategory; label: string }> = [
@@ -46,19 +46,19 @@ export function ActivityLogPanel({ logs, onClearLogs }: ActivityLogPanelProps) {
   return (
     <aside
       aria-labelledby="activity-log-heading"
-      className="flex flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#111720]"
+      className="flex flex-col overflow-hidden rounded-xl border border-slate-800 bg-[#111720]"
     >
       {/* Header */}
-      <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] px-4 py-3.5 sm:px-5">
+      <div className="flex items-center justify-between gap-2 border-b border-slate-800 px-4 py-3.5 sm:px-5">
         <div className="flex items-center gap-2">
-          <ScrollText className="h-4 w-4 text-emerald-400" />
+          <ScrollText className="h-4 w-4 shrink-0 text-emerald-400" />
           <h2
             id="activity-log-heading"
-            className="text-sm font-semibold text-slate-50"
+            className="whitespace-nowrap text-sm font-semibold text-slate-50"
           >
             Activity Log
           </h2>
-          <span className="rounded-full bg-white/[0.08] px-2 py-0.5 font-mono text-[11px] tabular-nums text-slate-200">
+          <span className="rounded-full border border-slate-700 bg-slate-800 px-2 py-0.5 font-mono mono-slashed slashed-zero text-xs tabular-nums text-slate-200">
             {logs.length}
           </span>
         </div>
@@ -68,15 +68,15 @@ export function ActivityLogPanel({ logs, onClearLogs }: ActivityLogPanelProps) {
           type="button"
           onClick={onClearLogs}
           disabled={logs.length === 0}
-          className="inline-flex min-h-[30px] items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium text-slate-300 transition-colors hover:bg-white/[0.06] hover:text-white disabled:text-slate-400 cursor-pointer disabled:cursor-default"
+          className="inline-flex min-h-[32px] shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium text-slate-300 transition-colors hover:bg-slate-800 hover:text-white disabled:text-slate-400 motion-reduce:transition-none cursor-pointer disabled:cursor-default"
         >
-          <Trash2 className="h-3.5 w-3.5" />
+          <Trash2 className="h-3.5 w-3.5 shrink-0" />
           <span>Clear</span>
         </button>
       </div>
 
       {/* Filters */}
-      <div className="flex flex-wrap gap-1 border-b border-white/[0.08] px-4 py-2.5 sm:px-5">
+      <div className="flex flex-wrap gap-1 border-b border-slate-800 px-4 py-2.5 sm:px-5">
         {FILTER_OPTIONS.map((opt) => {
           const count = counts[opt.value];
           const isActive = filter === opt.value;
@@ -91,12 +91,12 @@ export function ActivityLogPanel({ logs, onClearLogs }: ActivityLogPanelProps) {
               data-count={count}
               data-empty={isEmpty ? 'true' : 'false'}
               onClick={() => setFilter(opt.value)}
-              className={`min-h-[30px] rounded-md border px-2 py-1 text-xs tabular-nums transition-colors cursor-pointer ${
+              className={`min-h-[32px] shrink-0 whitespace-nowrap rounded-md border px-2 py-1 text-xs tabular-nums transition-colors motion-reduce:transition-none cursor-pointer ${
                 isActive
-                  ? 'border-white/15 bg-[#1B2636] font-semibold text-slate-50'
+                  ? 'border-slate-700 bg-[#1B2636] font-semibold text-slate-50'
                   : isEmpty
-                    ? 'border-transparent font-normal text-slate-400 hover:bg-white/[0.04] hover:text-slate-200'
-                    : 'border-transparent font-medium text-slate-200 hover:bg-white/[0.05] hover:text-white'
+                    ? 'border-transparent font-normal text-slate-400 hover:bg-slate-800/60 hover:text-slate-200'
+                    : 'border-transparent font-medium text-slate-200 hover:bg-slate-800/80 hover:text-white'
               }`}
             >
               {opt.label} ({count})
@@ -111,23 +111,23 @@ export function ActivityLogPanel({ logs, onClearLogs }: ActivityLogPanelProps) {
         className="max-h-[380px] min-h-[220px] flex-1 overflow-y-auto"
       >
         {visibleLogs.length === 0 ? (
-          <div className="flex h-52 flex-col items-center justify-center px-5 py-6 text-center">
+          <div className="flex min-h-[220px] flex-col items-center justify-center px-5 py-6 text-center">
             <p className="text-xs font-medium text-slate-200">
               {filter === 'all'
                 ? 'No activity logged yet'
                 : `No ${filter} entries logged yet`}
             </p>
-            <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-slate-400 text-pretty">
+            <p className="hanging-quote mx-auto mt-1.5 max-w-xs text-xs leading-relaxed text-slate-400 text-pretty">
               Click <span className="font-medium text-slate-200">Share Screen</span>{' '}
               and switch windows or scroll code (&gt;4% pixel change) to see{' '}
-              <span className="font-mono text-sky-300">
-                &quot;Frame sent for analysis&quot;
+              <span className="font-mono mono-slashed slashed-zero text-emerald-300">
+                &ldquo;Frame sent for analysis&rdquo;
               </span>{' '}
               appear here.
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-white/[0.07]">
+          <div className="divide-y divide-slate-800">
             {visibleLogs.map((entry) => {
               const isExpanded = expandedPreviewId === entry.id;
               const timeLabel = new Date(entry.timestamp).toLocaleTimeString([], {
@@ -138,24 +138,24 @@ export function ActivityLogPanel({ logs, onClearLogs }: ActivityLogPanelProps) {
               });
 
               return (
-                <div key={entry.id} className="px-4 py-3 sm:px-5">
+                <div key={entry.id} className="min-w-0 px-4 py-3 sm:px-5">
                   <div className="flex items-center justify-between gap-2">
                     <span
-                      className={`rounded border px-1.5 py-0.5 font-mono text-[11px] font-medium uppercase ${CATEGORY_BADGES[entry.category]}`}
+                      className={`rounded border px-1.5 py-0.5 font-mono text-xs font-medium uppercase ${CATEGORY_BADGES[entry.category]}`}
                     >
                       {entry.category}
                     </span>
-                    <span className="font-mono text-[11px] tabular-nums text-slate-400">
+                    <span className="font-mono mono-slashed slashed-zero text-xs tabular-nums text-slate-400">
                       {timeLabel}
                     </span>
                   </div>
 
-                  <p className="mt-1.5 text-xs font-medium text-slate-100">
+                  <p className="mt-1.5 break-words text-xs font-medium text-slate-100">
                     {entry.message}
                   </p>
 
                   {entry.detail && (
-                    <p className="mt-0.5 font-mono text-xs text-slate-300 text-pretty">
+                    <p className="mt-0.5 break-words font-mono mono-slashed slashed-zero text-xs text-slate-300 text-pretty [overflow-wrap:anywhere]">
                       {entry.detail}
                     </p>
                   )}
@@ -167,9 +167,9 @@ export function ActivityLogPanel({ logs, onClearLogs }: ActivityLogPanelProps) {
                         onClick={() =>
                           setExpandedPreviewId(isExpanded ? null : entry.id)
                         }
-                        className="inline-flex items-center gap-1 text-xs font-medium text-sky-300 hover:text-sky-200 cursor-pointer"
+                        className="inline-flex min-h-[28px] items-center gap-1 whitespace-nowrap text-xs font-medium text-emerald-300 transition-colors hover:text-emerald-200 motion-reduce:transition-none cursor-pointer"
                       >
-                        <ImageIcon className="h-3.5 w-3.5" />
+                        <ImageIcon className="h-3.5 w-3.5 shrink-0" />
                         <span>
                           {isExpanded ? 'Hide JPEG snapshot' : 'Inspect ~720p JPEG'}
                         </span>
@@ -179,7 +179,9 @@ export function ActivityLogPanel({ logs, onClearLogs }: ActivityLogPanelProps) {
                         <img
                           src={entry.meta.previewUrl}
                           alt="Compressed frame sent for analysis"
-                          className="mt-2 max-h-36 w-full rounded bg-black object-contain"
+                          width={320}
+                          height={180}
+                          className="mt-2 aspect-video max-h-36 w-full rounded border border-slate-800 bg-[#090D12] object-contain"
                         />
                       )}
                     </div>

@@ -51,7 +51,7 @@ export function ScreenWatcherPanel({
   return (
     <section
       aria-labelledby="screen-watcher-heading"
-      className="rounded-xl border border-white/[0.08] bg-[#111720] p-4 sm:p-5"
+      className="rounded-xl border border-slate-800 bg-[#111720] p-4 sm:p-5"
     >
       {/* Top Action Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -65,7 +65,7 @@ export function ScreenWatcherPanel({
               Screen-Watching Engine
             </h2>
           </div>
-          <p className="mt-1 text-xs text-slate-300 text-pretty">
+          <p className="mt-1 font-mono mono-slashed slashed-zero text-xs text-slate-300 text-pretty">
             1 FPS capture · 64×36 diff · &gt;4% &amp; 4s cooldown · ~720p JPEG
           </p>
         </div>
@@ -74,20 +74,20 @@ export function ScreenWatcherPanel({
           id="share-screen-btn"
           type="button"
           onClick={isWatching ? onStopWatching : onStartWatching}
-          className={`inline-flex min-h-[36px] shrink-0 items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+          className={`inline-flex min-h-[36px] shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-4 py-2 text-xs font-semibold transition-colors motion-reduce:transition-none cursor-pointer ${
             isWatching
-              ? 'border border-rose-500/45 bg-rose-500/15 text-rose-200 hover:bg-rose-500/25'
-              : 'bg-emerald-700 text-white hover:bg-emerald-600'
+              ? 'border border-red-500/45 bg-red-500/15 text-red-100 shadow-[0_6px_14px_-4px_rgba(127,29,29,0.5)] hover:bg-red-500/25'
+              : 'bg-emerald-500 text-slate-950 shadow-[0_6px_14px_-4px_rgba(6,78,59,0.55)] hover:bg-emerald-400'
           }`}
         >
           {isWatching ? (
             <>
-              <Square className="h-3.5 w-3.5 fill-current" />
+              <Square className="h-3.5 w-3.5 shrink-0 fill-current" />
               <span>Stop Watching</span>
             </>
           ) : (
             <>
-              <Monitor className="h-3.5 w-3.5" />
+              <Monitor className="h-3.5 w-3.5 shrink-0" />
               <span>Share Screen</span>
             </>
           )}
@@ -98,16 +98,16 @@ export function ScreenWatcherPanel({
       {errorMessage && (
         <div
           role="alert"
-          className="mt-3.5 flex items-center justify-between gap-3 rounded-lg border border-rose-500/35 bg-rose-500/12 px-3.5 py-2.5 text-xs text-rose-100"
+          className="mt-3.5 flex items-center justify-between gap-3 rounded-lg border border-red-500/40 bg-red-950/35 px-3.5 py-2.5 text-xs text-red-100"
         >
           <div className="flex min-w-0 items-center gap-2">
-            <AlertCircle className="h-4 w-4 shrink-0 text-rose-300" />
-            <span className="break-words">{errorMessage}</span>
+            <AlertCircle className="h-4 w-4 shrink-0 text-red-300" />
+            <span className="hanging-quote break-words">{errorMessage}</span>
           </div>
           <button
             type="button"
             onClick={onDismissError}
-            className="shrink-0 text-xs font-medium text-rose-200 hover:text-white cursor-pointer"
+            className="shrink-0 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium text-red-200 transition-colors hover:bg-red-500/15 hover:text-white motion-reduce:transition-none cursor-pointer"
           >
             Dismiss
           </button>
@@ -118,41 +118,44 @@ export function ScreenWatcherPanel({
       <div className="mt-4 grid gap-3.5 sm:grid-cols-12 sm:items-stretch">
         {/* Live Preview Thumbnail */}
         <div className="min-w-0 sm:col-span-5">
-          <div className="relative aspect-video h-full min-h-[150px] w-full overflow-hidden rounded-lg bg-[#0B0F14]">
-            <video
-              ref={videoRef}
-              muted
-              playsInline
-              className={`h-full w-full object-contain transition-opacity duration-200 ${
+          <div className="relative aspect-video min-h-[162px] w-full overflow-hidden rounded-lg bg-[#0B0F14] sm:h-full">
+            <div
+              aria-hidden={isWatching}
+              className={`absolute inset-0 flex flex-col items-center justify-center p-4 text-center transition-opacity duration-200 motion-reduce:transition-none ${
+                isWatching ? 'pointer-events-none opacity-0' : 'opacity-100'
+              }`}
+            >
+              <Monitor className="h-6 w-6 text-slate-400" />
+              <p className="mt-2 text-xs font-medium text-slate-200">
+                No screen stream active
+              </p>
+              <p className="mt-1 text-xs text-slate-400 text-pretty">
+                Share tab, VS Code, or terminal
+              </p>
+            </div>
+
+            {/* Fade live video + overlapping HUD badges together at the parent container level */}
+            <div
+              className={`relative h-full w-full transition-opacity duration-200 motion-reduce:transition-none ${
                 isWatching ? 'opacity-100' : 'pointer-events-none opacity-0'
               }`}
-            />
-
-            {!isWatching && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center p-4 text-center">
-                <Monitor className="h-6 w-6 text-slate-400" />
-                <p className="mt-2 text-xs font-medium text-slate-200">
-                  No screen stream active
-                </p>
-                <p className="mt-1 text-xs text-slate-400 text-pretty">
-                  Share tab, VS Code, or terminal
-                </p>
+            >
+              <video
+                ref={videoRef}
+                muted
+                playsInline
+                className="h-full w-full object-contain"
+              />
+              <div className="absolute top-2 left-2 inline-flex items-center gap-1.5 rounded bg-slate-950/90 px-2 py-0.5 font-mono mono-slashed slashed-zero text-xs font-medium text-emerald-300">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                <span>LIVE · 1 FPS</span>
               </div>
-            )}
-
-            {isWatching && (
-              <>
-                <div className="absolute top-2 left-2 inline-flex items-center gap-1.5 rounded bg-black/80 px-2 py-0.5 font-mono text-[11px] font-medium text-emerald-300 backdrop-blur-sm">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                  <span>LIVE · 1 FPS</span>
+              {sourceResolution && (
+                <div className="absolute right-2 bottom-2 rounded bg-slate-950/90 px-2 py-0.5 font-mono mono-slashed slashed-zero text-xs text-slate-200">
+                  {sourceResolution}
                 </div>
-                {sourceResolution && (
-                  <div className="absolute right-2 bottom-2 rounded bg-black/80 px-2 py-0.5 font-mono text-[11px] text-slate-200 backdrop-blur-sm">
-                    {sourceResolution}
-                  </div>
-                )}
-              </>
-            )}
+              )}
+            </div>
           </div>
         </div>
 
@@ -167,7 +170,7 @@ export function ScreenWatcherPanel({
               </div>
               <span
                 id="change-percent-value"
-                className={`shrink-0 font-mono text-sm font-semibold tabular-nums ${
+                className={`min-w-[5.5ch] shrink-0 text-right font-mono mono-slashed slashed-zero text-sm font-semibold tabular-nums ${
                   isOverThreshold ? 'text-emerald-300' : 'text-slate-100'
                 }`}
               >
@@ -177,10 +180,10 @@ export function ScreenWatcherPanel({
 
             <div className="relative mt-2.5 h-2.5 w-full overflow-hidden rounded-full bg-slate-800">
               <div
-                className={`h-full rounded-full transition-all duration-300 ${
+                className={`h-full w-full origin-left rounded-full transition-transform duration-200 ease-out motion-reduce:transition-none ${
                   isOverThreshold ? 'bg-emerald-400' : 'bg-slate-400'
                 }`}
-                style={{ width: `${clampedMeterWidth}%` }}
+                style={{ transform: `scaleX(${clampedMeterWidth / 100})` }}
               />
               {/* 4% Threshold Marker */}
               <div
@@ -190,15 +193,15 @@ export function ScreenWatcherPanel({
               />
             </div>
 
-            <div className="mt-2 flex items-center justify-between font-mono text-xs text-slate-400">
+            <div className="mt-2 flex items-center justify-between font-mono mono-slashed slashed-zero text-xs text-slate-400">
               <span>Trigger: &gt;4.0%</span>
               <span className="tabular-nums">Samples: {framesSampled}</span>
             </div>
           </div>
 
           {/* Cooldown Countdown & JPEG Payload Summary */}
-          <div className="mt-3 grid grid-cols-1 gap-3 border-t border-white/[0.08] pt-3 sm:grid-cols-2 sm:gap-0 sm:divide-x sm:divide-white/[0.08]">
-            <div className="min-w-0 sm:pr-3">
+          <div className="mt-3 grid grid-cols-1 gap-3 border-t border-slate-800 pt-3 sm:grid-cols-2 sm:gap-0 sm:divide-x sm:divide-slate-800">
+            <div className="min-h-[42px] min-w-0 sm:pr-3">
               <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-200">
                 <span className="inline-flex items-center gap-1.5">
                   <Timer className="h-3.5 w-3.5 shrink-0 text-slate-400" />
@@ -206,7 +209,7 @@ export function ScreenWatcherPanel({
                 </span>
                 <span
                   id="cooldown-value"
-                  className={`font-mono text-xs font-semibold tabular-nums ${
+                  className={`min-w-[5ch] text-right font-mono mono-slashed slashed-zero text-xs font-semibold tabular-nums ${
                     cooldownMs > 0 ? 'text-amber-300' : 'text-emerald-300'
                   }`}
                 >
@@ -219,17 +222,17 @@ export function ScreenWatcherPanel({
               </div>
               <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
                 <div
-                  className="h-full rounded-full bg-amber-400 transition-all duration-100"
-                  style={{ width: `${cooldownProgress}%` }}
+                  className="h-full w-full origin-left rounded-full bg-amber-400 transition-transform duration-150 ease-out motion-reduce:transition-none"
+                  style={{ transform: `scaleX(${cooldownProgress / 100})` }}
                 />
               </div>
             </div>
 
-            <div className="min-w-0 sm:pl-3">
+            <div className="min-h-[42px] min-w-0 sm:pl-3">
               <div className="text-xs font-medium text-slate-200">
                 Last Frame Sent
               </div>
-              <div className="mt-1.5 truncate font-mono text-xs text-slate-400">
+              <div className="mt-1.5 truncate font-mono mono-slashed slashed-zero text-xs text-slate-400">
                 {lastPayloadMeta ? (
                   <span className="text-slate-200">
                     {lastPayloadMeta.width}×{lastPayloadMeta.height} ·{' '}

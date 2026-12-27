@@ -10,12 +10,12 @@ interface CodeBlockProps {
 
 const TOKEN_CLASSES: Record<TokenKind, string> = {
   plain: 'text-slate-100',
-  keyword: 'text-sky-300 font-medium',
+  keyword: 'text-amber-200 font-medium',
   string: 'text-emerald-300',
   comment: 'text-slate-400 italic',
   number: 'text-amber-300',
   operator: 'text-slate-300',
-  flag: 'text-amber-200',
+  flag: 'text-emerald-200',
 };
 
 export function CodeBlock({
@@ -28,7 +28,7 @@ export function CodeBlock({
 
   return (
     <pre
-      className={`font-mono text-xs leading-relaxed ${
+      className={`min-w-0 max-w-full font-mono mono-slashed slashed-zero text-xs leading-relaxed ${
         wrap
           ? 'whitespace-pre-wrap break-words'
           : 'overflow-x-auto whitespace-pre'
@@ -36,7 +36,11 @@ export function CodeBlock({
     >
       <code>
         {tokens.map((token, idx) => (
-          <span key={idx} className={TOKEN_CLASSES[token.kind]}>
+          <span
+            key={idx}
+            data-token={token.kind}
+            className={TOKEN_CLASSES[token.kind]}
+          >
             {token.value}
           </span>
         ))}
