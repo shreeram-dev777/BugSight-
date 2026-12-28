@@ -102,3 +102,15 @@ docker build -t bugsight:local .
 docker run --rm -p 8080:8080 bugsight:local
 # Open http://localhost:8080
 ```
+
+---
+
+## Documentation
+
+- [Product Requirements Document (`docs/PRD.md`)](docs/PRD.md) — Product scope, features, workflows, and out-of-scope boundaries.
+- [Architecture (`docs/ARCHITECTURE.md`)](docs/ARCHITECTURE.md) — End-to-end data flow diagram, tech stack, repository layout, and Cloud Run / CSP setup.
+- [Rules & Guardrails (`docs/RULES.md`)](docs/RULES.md) — TypeScript strictness, 17 UI craft rules, BYOK & sandbox security constraints, and verification gates.
+- [Design System (`docs/DESIGN.md`)](docs/DESIGN.md) — Color palette tokens, typography (`Inter` + `JetBrains Mono` with slashed zeros), focus/shadow specs, and responsive layout rules.
+- [Tasks & Backlog (`docs/TASKS.md`)](docs/TASKS.md) — Completed delivery phases and future engineering backlog.
+- [Project Memory (`docs/MEMORY.md`)](docs/MEMORY.md) — Current live status, key architectural/security decisions, resolved bugs, and session update instructions.
+

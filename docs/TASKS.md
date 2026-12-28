@@ -1,0 +1,26 @@
+# BugSight — Phased Tasks & Backlog
+
+## Completed Phases
+
+| Phase | Scope & Key Deliverables | Verification / Commits |
+| --- | --- | --- |
+| **Phase 1: Core App & 1 FPS Screen-Watching Engine** | Dark-mode shell, sticky `Header` with status pill (`Idle` / `Watching` / `Cooldown` / `Analyzing`), `SettingsModal`, Voice Mute toggle, `getDisplayMedia` stream preview, `64×36` canvas pixel diff (`>4%`), ~720p JPEG encoder, `4s` cooldown consistency (`COOLDOWN_MS = 4000`, skipped when API key missing), Activity Log with `System` filter tab, and `server.js` Cloud Run HTTP server. | `fa6c8fc`, `2672159`, `1add28c` |
+| **Phase 2: Gemini Vision & Spoken Voice Alerts** | `@google/genai` multimodal integration (`BUGSIGHT_SYSTEM_PROMPT`, strict `BUGSIGHT_RESPONSE_SCHEMA` JSON output, migrated to `gemini-helium`), rolling 3-error deduplication with explicit `suppressed` logging (instead of `"No error detected (quiet)"`), Web Speech API (`window.speechSynthesis`), and recoverable invalid-key / rate-limit banners. | `fa6c8fc`, `1add28c`, `ef32620` |
+| **Phase 3: HITL Action Cards, Sandbox & Mobile Fallback** | Syntax-highlighted `CodeBlock` with default line wrap + `Wrap`/`Scroll` toggle, `Approve & Copy Code`, `Approve & Copy Command`, `Dismiss`, collapsible `LiveDemoSandbox` with 3 presets, `validateSandboxFixCode` rejecting single-line `//` commented fixes before `"Verified Fixed!"`, `MobileFallbackPanel` (`Upload / Snap Code Photo` + `Watch Built-In Sandbox`), and single root sandbox mount preventing duplicate console lines on tab switches. | `fa6c8fc`, `c623b02`, `ef32620` |
+| **Phase 4: Intro Guide, SEO & Favicon Suite** | Collapsible `"How BugSight Works"` strip (3 steps, languages, desktop/mobile environments, AI Studio link, privacy note), canonical & JSON-LD `SoftwareApplication` metadata, Google Search Console verification tag, `robots.txt` + `sitemap.xml`, and full favicon suite (`favicon.svg`, `favicon.ico`, `48/96/192` PNGs, `apple-touch-icon.png`). | `f9a34f2`, `c34a1ef`, `9c0fc52`, `810c796` |
+| **Phase 5: Security Hardening & Sandbox Isolation** | Dedicated `/sandbox.html` + `/sandbox-runner.js` iframe architecture (`sandbox="allow-scripts"` without `allow-same-origin`, `ready` -> `bugsight-host` handshake, `event.origin === 'null'` + `event.source` verification, `window.self === window.top` top-level guard, `5s` timeout, `100`-item/`2,000`-char caps), `sessionStorage` default + `localStorage` opt-in, `import.meta.env.DEV` bundle elimination, Unicode bidi sanitization, 16-rule `analyzeCommandRisk` + 2-click copy guard, preview retention limits + canvas release, HTTP security headers + sandbox `Permissions-Policy` in `server.js` & `nginx.conf`, and non-root `nginx-unprivileged` Dockerfile. | `fe84d88`, `b397040`, `5882da3` |
+| **Phase 6: Impeccable Audit, 17 UI Craft Rules & OG Image** | Standardized on `slate` + `emerald` + `amber`/`red` palette (removed `sky-*`/`rose-*`/`#10b981` dark-glows/nested card borders), generated crisp `1200×630` `public/og-image.png` wired into `og:image`/`twitter:image`, added `tabular-nums slashed-zero` + `hanging-punctuation`, converted telemetry meters to GPU `scaleX(...)`, enforced `whitespace-nowrap` single-line buttons & `overflow-x: clip`, added plain-English `SettingsModal` key validation, and stacked `#mobile-fallback-notice` cleanly at `390px`. | `5566ffe`, `5af09ce` (Deployed `bugsight-00012-nxj`; `71` tests green; `0` Impeccable/alignment findings) |
+| **Phase 7: Project Documentation Suite** | Created `docs/PRD.md`, `docs/ARCHITECTURE.md`, `docs/RULES.md`, `docs/DESIGN.md`, `docs/TASKS.md`, `docs/MEMORY.md` and linked `docs/` from `README.md`. | Current milestone |
+
+---
+
+## Future Backlog
+
+| Priority | Item | Description |
+| --- | --- | --- |
+| **P2** | **Activity Log Desktop Single-Row Filter Wrap Fix** | On narrower `lg` desktop (`1024px–1280px`) viewports inside `lg:col-span-5`, ensure all 6 Activity Log filter tabs (`All` through `System`) consistently fit cleanly on one row without wrapping `System (n)` onto a second line (or use a compact pill-scroll / grid bar). |
+| **P2** | **Self-Hosted Web Fonts Option** | Consider self-hosting `Inter` and `JetBrains Mono` `.woff2` subsets inside `public/fonts/` to eliminate offline/restricted-network Google Fonts TLS lookup failures and keep typography identical in air-gapped environments. |
+| **P3** | **Production Bundle Code-Splitting** | Split `@google/genai` or heavy non-critical paths with dynamic `import()` / Vite `manualChunks` to bring the main JS bundle chunk below `500 kB`. |
+| **P3** | **Configurable Sensitivity & Cooldown Controls** | Expose optional user sliders in `SettingsModal` for pixel diff threshold (`2%–15%`) and cooldown window (`3s–15s`), defaulting to `>4%` and `4s`. |
+| **P3** | **Optional Multi-Language In-Browser Sandbox** | Explore sandboxed Pyodide (Python) or isolated WebAssembly toolchains alongside the existing JS sandbox runner while keeping `sandbox="allow-scripts"` / strict CSP isolation intact. |
+| **P3** | **Session Bug Report Export** | Add a `"Download Session Report"` action in `BugAlertsFeed` / `ActivityLogPanel` to export detected bugs, verified fixes, and timestamps as Markdown or JSON (excluding frame thumbnails/API keys). |
