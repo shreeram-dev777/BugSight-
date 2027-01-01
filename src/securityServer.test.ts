@@ -171,6 +171,42 @@ describe('HTTP server, Sandbox CSP, Nginx, and Dockerfile hardening', () => {
       expect(sandboxJsResp.headers[key.toLowerCase()]).toBe(val);
     }
 
+    const gtmInitResp = await requestServer(port, 'GET', '/gtm-init.js');
+    expect(gtmInitResp.status).toBe(200);
+    expect(gtmInitResp.headers['content-type']).toBe(
+      'application/javascript; charset=utf-8',
+    );
+    expect(gtmInitResp.headers['cache-control']).toBe('no-cache');
+    for (const [key, val] of expectedMainHeaders) {
+      expect(gtmInitResp.headers[key.toLowerCase()]).toBe(val);
+    }
+
+    const mainCsp = SECURITY_HEADERS['Content-Security-Policy'];
+    expect(mainCsp).toMatch(
+      /script-src [^;]*'self'[^;]*https:\/\/www\.googletagmanager\.com/,
+    );
+    expect(mainCsp).toMatch(
+      /script-src [^;]*https:\/\/\*\.google-analytics\.com/,
+    );
+    expect(mainCsp).not.toMatch(/script-src [^;]*'unsafe-inline'/);
+    expect(mainCsp).not.toMatch(/script-src [^;]*'unsafe-eval'/);
+    expect(mainCsp).toMatch(
+      /connect-src [^;]*https:\/\/www\.googletagmanager\.com/,
+    );
+    expect(mainCsp).toMatch(
+      /connect-src [^;]*https:\/\/\*\.google-analytics\.com/,
+    );
+    expect(mainCsp).toMatch(
+      /img-src [^;]*https:\/\/www\.googletagmanager\.com/,
+    );
+    expect(mainCsp).toMatch(
+      /img-src [^;]*https:\/\/\*\.google-analytics\.com/,
+    );
+
+    const sandboxCsp = SANDBOX_SECURITY_HEADERS['Content-Security-Policy'];
+    expect(sandboxCsp).not.toContain('googletagmanager.com');
+    expect(sandboxCsp).not.toContain('google-analytics.com');
+
     if (fs.existsSync(path.join(ROOT_DIR, 'dist/og-image.png'))) {
       const ogResp = await requestServer(port, 'GET', '/og-image.png');
       expect(ogResp.status).toBe(200);
@@ -192,6 +228,7 @@ describe('HTTP server, Sandbox CSP, Nginx, and Dockerfile hardening', () => {
     expect(nginxConf).toContain(
       'location ~ ^/(?:sandbox\\.html|sandbox-runner\\.js)$',
     );
+    expect(nginxConf).toContain('location = /gtm-init.js');
 
     const sandboxMatch = nginxConf.match(
       /location ~ \^\/\(\?:sandbox\\\.html\|sandbox-runner\\\.js\)\$\s*\{[\s\S]*?\}/,
@@ -209,7 +246,7 @@ describe('HTTP server, Sandbox CSP, Nginx, and Dockerfile hardening', () => {
     expect(sandboxBlock).toContain('Cache-Control "no-cache" always');
 
     const locationBlocks = nginxConf.match(/location\s+[^{]+\{[\s\S]*?\}/g) ?? [];
-    expect(locationBlocks.length).toBeGreaterThanOrEqual(6);
+    expect(locationBlocks.length).toBeGreaterThanOrEqual(7);
 
     const commonHeaders = [
       'Content-Security-Policy',
@@ -226,6 +263,8 @@ describe('HTTP server, Sandbox CSP, Nginx, and Dockerfile hardening', () => {
       }
       if (!block.includes('sandbox\\.html')) {
         expect(block).toContain('X-Frame-Options "DENY" always');
+        expect(block).toContain('https://www.googletagmanager.com');
+        expect(block).toContain('https://*.google-analytics.com');
       }
     }
   });

@@ -55,6 +55,7 @@ BugSight uses Tailwind CSS v4 (`@import "tailwindcss";`) in [`src/index.css`](..
 - Maintain untrusted-data framing in `BUGSIGHT_SYSTEM_PROMPT` and apply `sanitizeDisplayText` / `truncateSandboxMessage` to strip Unicode directional overrides (`\u202A-\u202E`, `\u2066-\u2069`, `\u200E-\u200F`, zero-width `\u200B-\u200D\uFEFF`).
 - Keep `validateSandboxFixCode` enforcing runnable multi-line fixes before setting **Verified Fixed!**.
 - Keep `analyzeCommandRisk` warnings and the two-click review confirmation for flagged commands.
+- Keep main `script-src` free of `'unsafe-inline'` and `'unsafe-eval'`: Google Tag Manager (`GTM-NP5GQ946`) initialization must live in [`public/gtm-init.js`](../public/gtm-init.js) rather than an inline `<script>` block.
 - Keep CSP, `X-Frame-Options`, `Strict-Transport-Security`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `GET`/`HEAD` restrictions, dotfile guards, and non-root Nginx (`nginxinc/nginx-unprivileged`) synchronized across [`server.js`](../server.js), [`nginx.conf`](../nginx.conf), and [`Dockerfile`](../Dockerfile). Note that in Nginx, any `location` block setting `add_header` overrides server-level headers, so every `location` block must explicitly declare the full header set.
 
 ---
@@ -62,7 +63,7 @@ BugSight uses Tailwind CSS v4 (`@import "tailwindcss";`) in [`src/index.css`](..
 ## 4. Required Pre-Push Verification
 
 Before committing or pushing changes:
-1. Run `npm test` — all Vitest test files and cases must pass (`16` files, `71` tests currently).
+1. Run `npm test` — all Vitest test files and cases must pass (`16` files, `72` tests currently).
 2. Run `npx tsc --noEmit` and `npm run build` — zero TypeScript or bundle errors.
 3. Verify production bundle env elimination & secret cleanliness:
    - `rg -n 'import\.meta\.env\.VITE_GEMINI_API_KEY' dist/assets/*.js` returns zero matches.

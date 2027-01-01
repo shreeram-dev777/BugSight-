@@ -10,10 +10,10 @@
 - **Cloud Run Deployment:** Service `bugsight`, region `asia-south1`, GCP project `certain-resource-8v85f` (Starter Tier: `--max=1`, `--no-cpu-boost`, source deployed with `--no-build --base-image=nodejs22 --run-upload`).
 - **Latest Deployed Revision:** `bugsight-00012-nxj` (serving 100% traffic, `Ready: True`).
 - **GitHub Repository:** `shreeram-dev777/BugSight-` (Public, branch `main`; latest code commit before docs: `5af09ce`).
-- **Verification Baseline (as of `5af09ce`):**
-  - `npm test`: `16` test files, `71` tests passing (`vitest run`).
+- **Verification Baseline (latest build & test pass):**
+  - `npm test`: `16` test files, `72` tests passing (`vitest run`).
   - `npx tsc --noEmit` & `npm run build`: clean pass (`0` errors).
-  - `impeccable detect src/`, `impeccable detect http://localhost:4191`, `impeccable measure align http://localhost:4191`: `0` anti-patterns and `0` alignment findings (`162` elements checked).
+  - `impeccable detect src/`, `impeccable detect http://localhost:4191`, `impeccable measure align http://localhost:4191` (`5af09ce`): `0` anti-patterns and `0` alignment findings (`162` elements checked).
 
 ---
 
@@ -22,7 +22,7 @@
 1. **Gemini Interactions API (`gemini-helium`) in Place of `gemini-2.5-flash`:**
    - Implemented in `src/services/geminiVision.ts` using `@google/genai` `ai.interactions.create`, `GEMINI_VISION_MODEL = 'gemini-helium'`, `store: false`, `generation_config: { thinking_level: 'low' }`, and `response_format` JSON schema (`BUGSIGHT_RESPONSE_SCHEMA`).
 2. **External `/sandbox.html` + `/sandbox-runner.js` Isolation (Replacing `srcDoc`):**
-   - Main app routes enforce `Content-Security-Policy: ... script-src 'self'`. Because `<iframe srcDoc>` inherits the parent's CSP, inline runner scripts and `new Function(code)` were blocked.
+   - Main app routes enforce strict `Content-Security-Policy` without `'unsafe-inline'`. Because `<iframe srcDoc>` inherits the parent's CSP, inline runner scripts and `new Function(code)` were blocked.
    - Solved cleanly by serving dedicated `/sandbox.html` (zero inline scripts) and `/sandbox-runner.js` with `sandbox="allow-scripts"` (no `allow-same-origin` -> opaque `'null'` origin) and a strict route-specific CSP (`script-src 'self' 'unsafe-eval'`, `frame-ancestors 'self'`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: no-referrer`, `Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), display-capture=()`).
    - **Important Lesson:** Do **not** add `crossorigin="anonymous"` to `<script src="/sandbox-runner.js">` in `public/sandbox.html`; opaque `'null'` origin fetches fail CORS in Chrome. Also `public/sandbox-runner.js` includes `if (window.self === window.top) return;` so direct top-level visits cannot arm the listener or emit `ready`.
 3. **Opaque-Origin Promise Rejection Capture (`compileUserFunction`):**
@@ -36,6 +36,8 @@
    - Untrusted visual/log framing in `BUGSIGHT_SYSTEM_PROMPT`; bidirectional/zero-width Unicode stripping via `sanitizeDisplayText` & `truncateSandboxMessage`; executable code validation (`validateSandboxFixCode`) blocking comment-only no-ops; 16-rule `analyzeCommandRisk` requiring a two-click confirmation for dangerous terminal suggestions.
 7. **Unified UI Craft System & Visual Assets:**
    - Eliminated `sky-*`, `rose-*`, `#10b981` dark-glows, `nested-cards`, and `transition-all` layout animations; standardized strictly on `slate-*` + `emerald-*` + `amber-*`/`red-*`, GPU `scaleX(...)` meters, `tabular-nums slashed-zero`, `hanging-punctuation`, `whitespace-nowrap` single-line buttons, `SettingsModal` form validation, and `1200×630` `public/og-image.png`.
+8. **CSP-Safe Google Tag Manager (`GTM-NP5GQ946`):**
+   - Loaded `<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-NP5GQ946"></script>` alongside external `<script src="/gtm-init.js"></script>` (`public/gtm-init.js`) instead of an inline `dataLayer`/`gtag` script so main `script-src` stays strict without `'unsafe-inline'`, while allowing `https://www.googletagmanager.com`, `https://*.google-analytics.com`, and `https://analytics.google.com` / `https://*.analytics.google.com` across `script-src`/`connect-src`/`img-src` on non-sandbox routes only.
 
 ---
 

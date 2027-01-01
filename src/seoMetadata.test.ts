@@ -142,4 +142,45 @@ describe('SEO & crawler metadata', () => {
     expect(nginxConf).toContain('favicon');
     expect(nginxConf).toContain('try_files $uri =404');
   });
+
+  it('installs Google Tag (GTM-NP5GQ946) right after <head> using external /gtm-init.js without inline JS', () => {
+    const html = fs.readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8');
+    const headMatch = html.match(/<head>([\s\S]*?)<\/head>/i);
+    expect(headMatch).not.toBeNull();
+    const headHtml = headMatch![1];
+
+    const gtmTag =
+      '<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-NP5GQ946"></script>';
+    const initTag = '<script src="/gtm-init.js"></script>';
+    expect(headHtml).toContain(gtmTag);
+    expect(headHtml).toContain(initTag);
+    expect(headHtml.indexOf(gtmTag)).toBeLessThan(headHtml.indexOf('<meta charset="UTF-8" />'));
+
+    // Ensure no inline JavaScript <script> blocks exist in index.html (JSON-LD is non-executable data)
+    const inlineJsScripts = Array.from(
+      html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi),
+    ).filter((match) => {
+      const attrs = match[1];
+      const body = match[2].trim();
+      const isJsonLd = /type\s*=\s*["']application\/ld\+json["']/i.test(attrs);
+      const hasSrc = /\bsrc\s*=/i.test(attrs);
+      return !isJsonLd && !hasSrc && body.length > 0;
+    });
+    expect(inlineJsScripts).toHaveLength(0);
+
+    const gtmInitJs = fs.readFileSync(
+      path.join(ROOT_DIR, 'public/gtm-init.js'),
+      'utf8',
+    );
+    const preExisting = [{ custom: true }];
+    const mockWin: Record<string, unknown> = { dataLayer: preExisting };
+    new Function('window', gtmInitJs)(mockWin);
+
+    expect(mockWin.dataLayer).toBe(preExisting);
+    expect(typeof mockWin.gtag).toBe('function');
+    expect(preExisting.length).toBe(2);
+    const gtagArgs = Array.from(preExisting[1] as unknown as ArrayLike<unknown>);
+    expect(gtagArgs[0]).toBe('js');
+    expect(gtagArgs[1]).toBeInstanceOf(Date);
+  });
 });

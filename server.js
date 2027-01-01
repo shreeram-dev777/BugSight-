@@ -12,11 +12,11 @@ const HOST = process.env.K_SERVICE ? '0.0.0.0' : '127.0.0.1';
 
 const CSP_POLICY = [
   "default-src 'self'",
-  "script-src 'self'",
+  "script-src 'self' https://www.googletagmanager.com https://*.google-analytics.com",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com",
-  "img-src 'self' data: blob:",
-  "connect-src 'self' https://generativelanguage.googleapis.com",
+  "img-src 'self' data: blob: https://www.googletagmanager.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com",
+  "connect-src 'self' https://generativelanguage.googleapis.com https://www.googletagmanager.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com",
   "frame-src 'self'",
   "frame-ancestors 'none'",
   "base-uri 'self'",

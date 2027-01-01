@@ -93,6 +93,7 @@ BugSight-/
 │   ├── favicon-192x192.png          # 192×192 PNG favicon
 │   ├── favicon.ico                  # Multi-resolution (48×48, 32×32) ICO
 │   ├── favicon.svg                  # Vector dark-slate + emerald eye logo
+│   ├── gtm-init.js                  # CSP-safe window.dataLayer / gtag('js') initializer for GTM-NP5GQ946
 │   ├── og-image.png                 # 1200×630 Open Graph / Twitter share card
 │   ├── robots.txt                   # Allows all crawlers + points to sitemap.xml
 │   ├── sitemap.xml                  # Canonical URL sitemap
@@ -137,7 +138,7 @@ BugSight-/
 ├── server.js & server.d.ts          # Production Node static HTTP server with strict headers & route isolation
 ├── nginx.conf                       # Non-root Nginx configuration template (port 8080, strict location CSP)
 ├── Dockerfile                       # Multi-stage build: node:22-alpine -> nginxinc/nginx-unprivileged:1.27-alpine
-├── index.html                       # Root document with SEO, OG/Twitter tags, favicons, Google verification
+├── index.html                       # Root document with GTM-NP5GQ946, SEO, OG/Twitter tags, favicons, verification
 ├── package.json                     # Build (`tsc -b && vite build`), dev, start (`node server.js`), test (`vitest run`)
 └── .gcloudignore / .gitignore       # Upload & secret exclusions
 ```
@@ -150,8 +151,8 @@ BugSight-/
 - **Primary URL:** [https://bugsight-ai.cloud.run/](https://bugsight-ai.cloud.run/) (mapped custom domain over `https://bugsight-e2nynhzofq-el.a.run.app`)
 - **Active Serving Model:** Deployed from prebuilt local bundle via Cloud Run `--no-build --base-image=nodejs22 --run-upload`, executing `npm start` (`node server.js` listening on `0.0.0.0:${PORT}` when `K_SERVICE` is set). Portable container builds are also supported via the multi-stage [`Dockerfile`](../Dockerfile) running `nginxinc/nginx-unprivileged:1.27-alpine` with [`nginx.conf`](../nginx.conf).
 - **Security Header Segmentation (`server.js` & `nginx.conf`):**
-  - **Main App & Assets (`/`, `/assets/*`, `/og-image.png`, favicons, `/robots.txt`, `/sitemap.xml`):**
-    - `Content-Security-Policy`: `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://generativelanguage.googleapis.com; frame-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'`
+  - **Main App & Assets (`/`, `/gtm-init.js`, `/assets/*`, `/og-image.png`, favicons, `/robots.txt`, `/sitemap.xml`):**
+    - `Content-Security-Policy`: `default-src 'self'; script-src 'self' https://www.googletagmanager.com https://*.google-analytics.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://www.googletagmanager.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com; connect-src 'self' https://generativelanguage.googleapis.com https://www.googletagmanager.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com; frame-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'`
     - `X-Frame-Options: DENY`
     - `Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), display-capture=(self)`
     - `Referrer-Policy: strict-origin-when-cross-origin`
