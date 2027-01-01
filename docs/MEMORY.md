@@ -8,8 +8,8 @@
 
 - **Live Production URL:** [https://bugsight-ai.cloud.run/](https://bugsight-ai.cloud.run/) (Cloud Run service URL: `https://bugsight-e2nynhzofq-el.a.run.app`)
 - **Cloud Run Deployment:** Service `bugsight`, region `asia-south1`, GCP project `certain-resource-8v85f` (Starter Tier: `--max=1`, `--no-cpu-boost`, source deployed with `--no-build --base-image=nodejs22 --run-upload`).
-- **Latest Deployed Revision:** `bugsight-00012-nxj` (serving 100% traffic, `Ready: True`).
-- **GitHub Repository:** `shreeram-dev777/BugSight-` (Public, branch `main`; latest code commit before docs: `5af09ce`).
+- **Latest Deployed Revision:** `bugsight-00013-gqc` (serving 100% traffic, `Ready: True`).
+- **GitHub Repository:** `shreeram-dev777/BugSight-` (Public, branch `main`; latest deployed code commit: `d4111e0`).
 - **Verification Baseline (latest build & test pass):**
   - `npm test`: `16` test files, `72` tests passing (`vitest run`).
   - `npx tsc --noEmit` & `npm run build`: clean pass (`0` errors).
